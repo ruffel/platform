@@ -41,6 +41,14 @@ module.exports = {
       to: { path: "^server/cloudflare/" },
     },
     {
+      name: "cloudflare-stays-in-the-adapter",
+      comment:
+        "Cloudflare's own modules are imported from server/cloudflare/ and nowhere else.",
+      severity: "error",
+      from: { pathNot: "^server/cloudflare/" },
+      to: { path: "^(cloudflare:|@cloudflare/|wrangler$|miniflare$)" },
+    },
+    {
       name: "library-never-imports-server",
       severity: "error",
       from: { path: "^src/" },

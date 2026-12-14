@@ -21,7 +21,10 @@ describe("the placeholder sync server", () => {
     expect(await response.text()).toBe("");
   });
 
-  it("refuses to change anything at the health route", () => {
-    expect(at(HEALTH_ROUTE, "POST").status).toBe(405);
+  it("refuses to change anything at the health route, and says what it takes", () => {
+    const response = at(HEALTH_ROUTE, "POST");
+    expect(response.status).toBe(405);
+    expect(response.headers.get("Allow")).toBe("GET");
+    expect(response.headers.get(SPEAKS)).toBe("1");
   });
 });
