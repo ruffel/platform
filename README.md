@@ -50,3 +50,28 @@ import { SPEAKS } from "@ruffel/platform/contracts";
 ```
 
 No release exists yet.
+
+## Releasing
+
+The owner runs the `release` workflow from `main` with a version. It runs the
+checks, then tags `v<version>` on a commit that carries the built files, so
+an app that pins the tag builds nothing of ours. `tools/release.sh` is the
+whole of it and pushes nothing by itself.
+
+## The pipeline templates
+
+Two workflows here are templates that an app calls from a few lines of its
+own. Neither names an app or a Worker.
+
+| Workflow            | What it does                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| `check.yml`         | Installs and runs the caller's `pnpm run ci`                                            |
+| `deploy-worker.yml` | Builds a Worker once, deploys it to staging, then promotes the same build to production |
+
+The Worker's names live in the app's Wrangler config, under `env.staging` and
+`env.production`. The Cloudflare token and account id live in the app's
+GitHub environments of the same names. Each workflow's header shows the
+lines an app writes to call it.
+
+`deploy-worker.yml` has not deployed anything yet. It is proven when knurl's
+placeholder goes through it.
