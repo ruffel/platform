@@ -1,6 +1,6 @@
 {
   "name": "@ruffel/platform",
-  "version": "0.0.0",
+  "version": "0.1.1",
   "private": true,
   "license": "MIT",
   "description": "Shared sync library, sync server and pipeline for the ruffel.dev apps.",
