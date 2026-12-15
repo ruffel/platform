@@ -1,0 +1,31 @@
+# Dependabot opens the update pull requests; the owner merges them.
+#
+# The seven-day cooldown matches pnpm's `minimumReleaseAge`, so an update is
+# never proposed before pnpm will install it.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      packages:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # Held at 6 until dependency-cruiser can read TypeScript 7; see README.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
