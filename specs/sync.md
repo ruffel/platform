@@ -11,9 +11,12 @@ store on the device, and its own database behind its own Worker. This
 library is the code they share, and no server or data is shared between
 them.
 
-- **A stream**: one numbered log in an app's database. An app keeps its data
-  in one stream, or in more where part of it is to be shared apart from the
-  rest, each opened by the app's key.
+- **A stream**: one synced pile of an app's data, kept on the server as a
+  numbered list of sealed batches with an address and keys of its own. Most
+  apps have one, and it is simply that app's synced copy. An app has a
+  second only where part of its data is to be shared apart from the rest:
+  knurl with workouts in `log` and bodyweight in `body` can let a calorie
+  tracker read `body` and nothing else.
 - **A batch**: what a device had not yet sent at one sync, sealed as one
   piece. A stream is a numbered list of batches and nothing else.
 - **An entry**: one thing an app keeps, such as a set or a bodyweight, as it
@@ -179,23 +182,25 @@ It runs when the app loads, when the tab comes back into view, when the
 connection returns, and a few seconds after the last write, so a workout
 goes as one batch. Nothing polls.
 
-| The server says         | The device                                              |
-| ----------------------- | ------------------------------------------------------- |
-| Nothing: out of reach   | Tries again at the next occasion                        |
-| 401                     | Stops: the key no longer opens the synced copy          |
-| 404                     | Turns sync off here: the synced copy was deleted        |
-| 413                     | Stops sending, and still files what arrives             |
-| A head behind its place | Takes it for another stream, and sends everything again |
-| A batch it cannot open  | Stops at it, keeps its place, and says why              |
+| The server says         | The device                                                      |
+| ----------------------- | --------------------------------------------------------------- |
+| Nothing: out of reach   | Tries again at the next occasion                                |
+| 401                     | Stops: the key no longer opens the synced copy                  |
+| 404                     | Turns sync off here: the synced copy was deleted                |
+| 413                     | Stops sending, and still files what arrives                     |
+| 429                     | Waits, a little longer each time, and carries on from its place |
+| A head behind its place | Takes it for another stream, and sends everything again         |
+| A batch it cannot open  | Stops at it, keeps its place, and says why                      |
 
 ## On the device
 
 The device keeps its place a stream and, for each entry, whether it is sent.
-An entry is written unsent whenever the app changes it.
+An entry is written unsent whenever the app changes it. Turning on and
+joining both begin with everything unsent and the place at nothing: a sent
+mark says an entry is in this stream, and means nothing of another.
 
 - **Turn on.** Make a key, make the stream, and only then keep and show the
-  key, so no key is shown that opens nothing. Everything held goes up as
-  unsent.
+  key, so no key is shown that opens nothing. Everything held then goes up.
 - **Join.** Read the key, and ask the stream for its first page. A key with
   no stream is refused and nothing is made, so a mistyped key never becomes
   an empty stream. What the device holds and what arrives become one history
