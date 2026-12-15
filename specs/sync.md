@@ -65,8 +65,9 @@ several, and puts less in a batch whose sealed text comes out over.
 - `type` is the app's name for a kind of thing, and `id` is unique within its
   type. The app makes ids at random, so two devices never make the same one.
 - `v` is the app's schema version for that type, and `data` is the app's.
-  Unknown fields in `data` are kept and written back, so an older device
-  never strips what a newer one added.
+  Unknown fields in `data` an entry is held with are kept and written back,
+  so an older device that edits an entry never strips what a newer one
+  added to it.
 - An entry with no `data` is removed.
 
 A device that meets a `format`, a `type` or a `v` it does not know stops at
@@ -89,6 +90,10 @@ wins**, which covers records and their removal:
 answer harmless: a device that sent a batch and never heard back is told it
 is behind, is handed its own batch, and finds nothing left to send. It also
 means two devices that make the same change have made one change.
+
+The later wins of whole entries, not of fields. Where two devices change
+one entry apart, one change stands and the other's is gone, in fields the
+device knows and fields it does not alike.
 
 Other ways to merge, such as facts that are only ever added, or counters,
 are added here with their vectors when an app first needs one.
