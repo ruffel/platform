@@ -34,6 +34,36 @@
     },
     {
       "stream": "log",
+      "body": "AfntPJC1pqMdEpIxwMd884QAAQIDBAUGBwgJCgsiWEMeD-5p6vovO3Dqs_DoyivtyA0JNHr8yNKBWQuTyEtn3z4t8XdnkM-kTDtzWfjxhPBNRyFJovvf3BEWIbbbWpBbiKM6rpDL5IGkglPZkV5Y94oRf-L23FsuISTOMT50_UMzW-eMgirDTL-wH1GTLut3DtI",
+      "result": "will-not-open",
+      "why": "the commitment is not this key's, though the seal opens"
+    },
+    {
+      "stream": "log",
+      "body": "Ag",
+      "result": "newer",
+      "why": "an unknown version byte and nothing after it"
+    },
+    {
+      "stream": "log",
+      "body": "AfjtPJC1pqMdEpIxwMd884QAAQIDBAUGBwgJCgsiWEMeD-5p6vovO3Dqs_DoyivtyA0JNHr8yNKBWQuTyEtn3z4t8XdnkM-kTDtzWfjxhPBNRyFJovvf3BEWIbbbWpBbiKM6rpDL5IGkglPZkV5Y94oRf-L23FsuISTOMT50_UMzW0gwsy4halzGDK9a62crNIw!!!!",
+      "result": "will-not-open",
+      "why": "characters outside base64url after a good batch"
+    },
+    {
+      "stream": "log",
+      "body": "AfjtPJC1pqMdEpIxwMd884QAAQIDBAUGBwgJCgsiWEMeD-5p6vovO3Dqs_DoyivtyA0JNHr8yNKBWQuTyEtn3z4t8XdnkM-kTDtzWfjxhPBNRyFJovvf3BEWIbbbWpBbiKM6rpDL5IGkglPZkV5Y94oRf-L23FsuISTOMT50_UMzW0gwsy4halzGDK9a62crNIw=",
+      "result": "will-not-open",
+      "why": "padded"
+    },
+    {
+      "stream": "log",
+      "body": "",
+      "result": "will-not-open",
+      "why": "empty"
+    },
+    {
+      "stream": "log",
       "body": "AfjtPJC1pqMdEpIxwMd884QAAQIDBAUGBwgJCgsiWEMeD-5p6vovO3Dqs_DoyivtyA0JNHr8yNKBWQuTyEtn3z4t8XdnkM-kTDtzWfjxhPBNRyFJovvf3BEWIbbbWpBbiKM6rpDL5IGkglPZkV5Y94oRf-L23FsuISTOMT50_UMzW0gwsy4halzGDK9a62crNI0",
       "result": "will-not-open",
       "why": "changed on the way"

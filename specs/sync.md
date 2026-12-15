@@ -37,12 +37,17 @@ version (1 byte, 0x01) · commitment (16) · nonce (12) · ciphertext and tag
   changed.
 - It travels and is stored as base64url without padding.
 
-Opening it: a version byte the reader does not know means **newer**; a
-commitment that is not this stream's, or a seal that does not open, means
-**will not open**. Either way the device stops at that batch and keeps its
-place. It never guesses and never skips. `vectors/envelope.json` holds both.
+Opening it, in this order: text that is not base64url without padding, or
+is empty, **will not open**; a version byte the reader does not know means
+**newer**, whatever follows it; then a batch too short, a commitment that is
+not this stream's, or a seal that does not open, **will not open**. The
+commitment is checked by itself, before the seal. Either way the device
+stops at that batch and keeps its place. It never guesses and never skips.
+`vectors/envelope.json` holds each case.
 
-A document is at most 1 MB before gzip; a device with more sends several.
+A document is at most 1 MB before gzip, and its sealed text at most
+1,000,000 characters, which is the server's limit. A device with more sends
+several, and puts less in a batch whose sealed text comes out over.
 
 ## The document
 
@@ -79,7 +84,8 @@ wins**, which covers records and their removal:
 
 "The same" is equal JSON once keys are sorted. The third row makes a lost
 answer harmless: a device that sent a batch and never heard back is told it
-is behind, is handed its own batch, and finds nothing left to send.
+is behind, is handed its own batch, and finds nothing left to send. It also
+means two devices that make the same change have made one change.
 
 Other ways to merge, such as facts that are only ever added, or counters,
 are added here with their vectors when an app first needs one.
@@ -217,6 +223,10 @@ string in the key's form with the prefix `RUFFEL1S-`.
   under a new name and deleting the old one; that move is designed when
   sharing is built, and so is how a reader in another app reaches the
   owner's app's server.
+- Once shares exist, the server keeps a deleted stream's id and never gives
+  it out again. A share holder knows the id and the read token, and could
+  otherwise make the stream again with a write token of their own and feed
+  batches to a device that had not yet heard of the delete.
 
 ## Versions
 

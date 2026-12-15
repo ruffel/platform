@@ -16,6 +16,7 @@ import base64
 import gzip
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -39,6 +40,9 @@ def b64url(data: bytes) -> str:
 
 
 def unb64url(text: str) -> bytes:
+    """Strict: Python's own decoder skips characters outside the alphabet."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]*", text) or len(text) % 4 == 1:
+        raise ValueError("not base64url without padding")
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
@@ -89,11 +93,10 @@ def stream(root: bytes, name: str) -> dict:
 # ── A batch (specs/sync.md § A batch) ───────────────────────────────────────
 
 
-def seal(s: dict, document: str, nonce: bytes) -> str:
-    header = bytes([1]) + s["commit"]
+def seal(s: dict, gzipped: bytes, nonce: bytes, commit: bytes | None = None) -> str:
+    header = bytes([1]) + (s["commit"] if commit is None else commit)
     aad = header + s["id"].encode()
-    plain = gzip.compress(document.encode(), mtime=0)
-    return b64url(header + nonce + AESGCM(s["seal"]).encrypt(nonce, plain, aad))
+    return b64url(header + nonce + AESGCM(s["seal"]).encrypt(nonce, gzipped, aad))
 
 
 def open_batch(s: dict, body: str) -> str:
@@ -102,10 +105,13 @@ def open_batch(s: dict, body: str) -> str:
         whole = unb64url(body)
     except Exception:
         return "will-not-open"
-    if len(whole) < 1 + 16 + 12 + 16:
+    if len(whole) == 0:
         return "will-not-open"
+    # The version first: a later one need not be laid out as this one is.
     if whole[0] != 1:
         return "newer"
+    if len(whole) < 1 + 16 + 12 + 16:
+        return "will-not-open"
     header, nonce, sealed = whole[:17], whole[17:29], whole[29:]
     if header[1:] != s["commit"]:
         return "will-not-open"
@@ -196,8 +202,23 @@ def envelope_cases() -> dict:
         separators=(",", ":"),
     )
     nonce = bytes(range(12))
-    good = seal(log, doc, nonce)
+    # Gzip's bytes differ between zlib builds, so the gzipped document is
+    # taken from the file once it exists and the bodies never move.
+    gzipped = gzip.compress(doc.encode(), mtime=0)
+    path = OUT / "envelope.json"
+    if path.exists():
+        kept = json.loads(path.read_text())["sealed"]
+        if kept["document"] == doc and open_batch(log, kept["body"]) == doc:
+            sealed = unb64url(kept["body"])[29:]
+            gzipped = AESGCM(log["seal"]).decrypt(
+                nonce, sealed, bytes([1]) + log["commit"] + log["id"].encode()
+            )
+    good = seal(log, gzipped, nonce)
     raw = bytearray(unb64url(good))
+    # Sealed by the right key under a commitment that is not its own, so the
+    # seal opens and only the commitment check refuses it.
+    wrong = bytes([log["commit"][0] ^ 1]) + log["commit"][1:]
+    wrong_commit = seal(log, gzipped, nonce, commit=wrong)
 
     newer = bytearray(raw)
     newer[0] = 2
@@ -211,6 +232,11 @@ def envelope_cases() -> dict:
         {"stream": "body", "body": good, "result": "will-not-open", "why": "another stream"},
         {"stream": "log", "body": b64url(bytes(newer)), "result": "newer", "why": "an unknown version byte"},
         {"stream": "log", "body": b64url(bytes(bad_commit)), "result": "will-not-open", "why": "the commitment is not this key's"},
+        {"stream": "log", "body": wrong_commit, "result": "will-not-open", "why": "the commitment is not this key's, though the seal opens"},
+        {"stream": "log", "body": b64url(bytes([2])), "result": "newer", "why": "an unknown version byte and nothing after it"},
+        {"stream": "log", "body": good + "!!!!", "result": "will-not-open", "why": "characters outside base64url after a good batch"},
+        {"stream": "log", "body": good + "=", "result": "will-not-open", "why": "padded"},
+        {"stream": "log", "body": "", "result": "will-not-open", "why": "empty"},
         {"stream": "log", "body": b64url(bytes(bad_tag)), "result": "will-not-open", "why": "changed on the way"},
         {"stream": "log", "body": good[:20], "result": "will-not-open", "why": "too short"},
         {"stream": "log", "body": "not base64url!", "result": "will-not-open", "why": "not base64url"},
@@ -218,6 +244,9 @@ def envelope_cases() -> dict:
     streams = {"log": log, "body": other}
     for case in opens:
         assert open_batch(streams[case["stream"]], case["body"]) == case["result"], case
+    # The wrong-commitment case is refused by the commitment alone.
+    w = unb64url(wrong_commit)
+    AESGCM(log["seal"]).decrypt(w[17:29], w[29:], w[:17] + log["id"].encode())
     return {
         "about": (
             "specs/sync.md § A batch. Written by tools/vectors.py. The sealed "
