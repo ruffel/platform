@@ -1,0 +1,4 @@
+# Supply-chain settings. A version must be a week old before it installs,
+# and no dependency may pull another from git or a tarball URL.
+minimumReleaseAge: 10080
+blockExoticSubdeps: true

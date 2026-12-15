@@ -1,0 +1,52 @@
+{
+  "name": "@ruffel/platform",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Shared sync library, sync server and pipeline for the ruffel.dev apps.",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    "./contracts": {
+      "types": "./dist/contracts/index.d.ts",
+      "default": "./dist/contracts/index.js"
+    },
+    "./identity": {
+      "types": "./dist/identity/index.d.ts",
+      "default": "./dist/identity/index.js"
+    },
+    "./sync": {
+      "types": "./dist/sync/index.d.ts",
+      "default": "./dist/sync/index.js"
+    },
+    "./storage": {
+      "types": "./dist/storage/index.d.ts",
+      "default": "./dist/storage/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "biome check .",
+    "boundaries": "node tools/check-boundaries.mjs",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.build.json",
+    "ci": "pnpm run typecheck && pnpm run lint && pnpm run boundaries && pnpm run test && pnpm run build"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@types/node": "^22.20.7",
+    "dependency-cruiser": "^18.9.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

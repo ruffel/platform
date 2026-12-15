@@ -1,0 +1,33 @@
+# Template: install and run the repository's own `pnpm run ci`.
+#
+# An app calls it from a few lines of its own:
+#
+#   jobs:
+#     test:
+#       uses: ruffel/platform/.github/workflows/check.yml@<release tag or commit>
+#
+# It reads the caller's `.node-version` and the pnpm version in the caller's
+# `package.json`. This repository's own checks run through it too.
+name: check
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run ci
