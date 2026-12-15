@@ -102,13 +102,16 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: worker-bundle
-          path: ${{ runner.temp }}/bundle
+          # Inside the checkout: given a file, Wrangler looks for its config
+          # from that file's folder upward, and finds none under the runner's
+          # temp folder.
+          path: .wrangler/bundle
       - name: Deploy the built Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          mapfile -t entry < <(find "$RUNNER_TEMP/bundle" -maxdepth 1 -name '*.js')
+          mapfile -t entry < <(find .wrangler/bundle -maxdepth 1 -name '*.js')
           if [ "${#entry[@]}" -ne 1 ]; then
             echo "expected one built file, found ${#entry[@]}" >&2
             exit 1
@@ -148,13 +151,16 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: worker-bundle
-          path: ${{ runner.temp }}/bundle
+          # Inside the checkout: given a file, Wrangler looks for its config
+          # from that file's folder upward, and finds none under the runner's
+          # temp folder.
+          path: .wrangler/bundle
       - name: Deploy the built Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          mapfile -t entry < <(find "$RUNNER_TEMP/bundle" -maxdepth 1 -name '*.js')
+          mapfile -t entry < <(find .wrangler/bundle -maxdepth 1 -name '*.js')
           if [ "${#entry[@]}" -ne 1 ]; then
             echo "expected one built file, found ${#entry[@]}" >&2
             exit 1
