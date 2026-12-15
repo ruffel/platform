@@ -1,0 +1,53 @@
+{
+  "about": "specs/key.md § What is derived. Written by tools/vectors.py.",
+  "cases": [
+    {
+      "root": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "stream": "log",
+      "secret": "9b7b4ab7b72ccdd0a79f416a39317ca9896271cf019beeb72e92b0acae042e9b",
+      "id": "vikXFVIn0A1ETke65wlaiw",
+      "read": "ubp3tRa2uebEbNzN87O1FnKChReg4vB59hEXISwi54E",
+      "readHash": "0198193a12504b600364d1c8d73674fc1b9d7feb6aa9371fcaf1afe4976ca656",
+      "write": "qGPPC-eCn94M2ExlS3sYe_8IhDEOjGojWTH0iDIu7B4",
+      "writeHash": "fee0e0701dfca33e8e3689ed00348382757ea85f519d578a14fb6f3f6d3cf39a",
+      "seal": "2209af7e315e613cd2f9ea52920c5b0cd1fb6b8a75df4310fbd7991d36cd7950",
+      "commit": "f8ed3c90b5a6a31d129231c0c77cf384"
+    },
+    {
+      "root": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "stream": "body",
+      "secret": "8ca7977d6f0a08951cff8299105ab74a57cd4e70fbdab43483a29d2d0a1aa4db",
+      "id": "m--wTQhw_PwR_JcMsS4pww",
+      "read": "VfraiT7FmitVqb4hCQ1jEV-5iYCLTizdyQXSHbENDBk",
+      "readHash": "c9ae0ac1f3650eba976037ce6d00954a969411b791e3feabf51cc16eaf3dfc5c",
+      "write": "ZWG8gBZyUsGxmZJsmtMBRjQQiyXKJCIUEgJTdE0Tz9c",
+      "writeHash": "cd746909466e8d7ebc135bc2e0f60e53d1a0f69ca34d2417e6359164ed4143df",
+      "seal": "0f27bcbdbc36f34c9e6c2b838f265f3f4fbb926117022961e12215d1e8de75e2",
+      "commit": "f11872c324bf8d48c3d453ed8b5f1c47"
+    },
+    {
+      "root": "0000000000000000000000000000000000000000000000000000000000000000",
+      "stream": "log",
+      "secret": "d75a37114c5ffe13598b59a2fc0323c73ad95e893517afa7ca32dcb326ea2883",
+      "id": "jrbTB5zMh-JnZ3mQASwe5g",
+      "read": "2NiDY2QBlgaa3HeH0ykuSdYFRmH-ktnEVf09YDKb_88",
+      "readHash": "9a2e1254609c2bd81d47cd0f7482d14a16dfa8d2b0b7d7ebe9cc103c92769c35",
+      "write": "12iX3Rrowyi2DfasLTRM9lkxdwUxxpqwuqzdsuEtwl4",
+      "writeHash": "47a55f651344ae766ed1e4b974b999f6db0dfc1831290f8f01c3c57b13a8e3a9",
+      "seal": "f73cb3c672dbb9942b3245bebdadc806fca88882a2ec8a1cf9b77dacd082407c",
+      "commit": "11ac1f66bddb09d7d8d903d6035092fe"
+    },
+    {
+      "root": "0000000000000000000000000000000000000000000000000000000000000000",
+      "stream": "body",
+      "secret": "6d25a59cf7de63420ec45fccc3c25ccb316ec9387cccab6068faeaf0d26ab645",
+      "id": "9cLnLbM6D-SViNiaeQ0-kQ",
+      "read": "LH9cdCw7LJVRqoYfyxujMOjNq2Wbj-QBwTkC8q7nyjk",
+      "readHash": "3d6250e81d6b7f71a9de1092867af05dfa54405bc2cf3d12c7810564ab999211",
+      "write": "KQClpJNlUW-GeCf0xf11MVO-YiFHvV3zzfAwlk5yhpQ",
+      "writeHash": "bfdc48a337818a7f8c409fd38df95dc6bb6f215b0a3743adfae2c319b1229d96",
+      "seal": "55455def790c25b9121adf58a47ede564f52c458b65491c310f93e37e0c6b890",
+      "commit": "514f8e64a89c9656db2bd1cef1aadf1e"
+    }
+  ]
+}

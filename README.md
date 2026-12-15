@@ -1,9 +1,9 @@
 # platform
 
-The shared code behind the ruffel.dev apps: a sync library, the sync server it
-talks to, and the pipeline that ships them. Apps keep their data on the
-device, sync it between devices, and the server stores only what it cannot
-read.
+The shared code behind the ruffel.dev apps: a sync library, the sync server
+each app runs over its own database, and the pipeline that ships them. Apps
+keep their data on the device, sync it between devices, and the server
+stores only what it cannot read.
 
 It is built for these apps and makes no compatibility promise to anyone else.
 
