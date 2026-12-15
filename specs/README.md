@@ -2,7 +2,13 @@
 
 What the library and the sync server hold to. A spec outranks the code: when
 the two disagree, the spec is right until a pull request changes it on
-purpose. A spec on `main` is locked.
+purpose.
+
+A spec changes by pull request, like anything else. Until an app writes its
+first real entry, any of it can change. After that, data already written
+must stay readable, so a change to the bytes adds a new version beside the
+old one ([sync.md](sync.md) § Versions) and never alters what an old version
+means.
 
 | Spec                               | Says                                                        |
 | ---------------------------------- | ----------------------------------------------------------- |
