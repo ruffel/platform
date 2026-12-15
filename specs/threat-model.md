@@ -7,16 +7,17 @@ mechanisms are in [key.md](key.md) and [sync.md](sync.md).
 
 - **The data**: workouts, bodyweight, food, practice. Personal, not secret
   in the way money is, but nobody else's to read.
-- **The key**, which opens all of it, in every app, for good.
+- **An app's key**, which opens all of that app's data, for good. It opens
+  no other app's.
 
 ## Who, and what they get
 
 | Who                                         | What they get                                                              | What stops more                                                                 |
 | ------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | Anyone who reads the database, or the host  | Stream ids, token hashes, how many batches, their sizes and when each came | Batches are sealed under keys the server never holds; tokens are kept as hashes |
-| Someone on the network                      | That a device talks to the app's address                                   | HTTPS; the sync server has no public route of its own                           |
-| Someone who guesses or scans stream ids     | Nothing: an id is 128 random bits and every route needs a token            | Per-address limits, and the server's total limits                               |
-| Someone who fills the server                | The server refuses new streams and batches until it is cleaned up          | Limits a stream and in all. Data already held is never touched                  |
+| Someone on the network                      | That a device talks to the app's address                                   | HTTPS                                                                           |
+| Someone who guesses or scans stream ids     | Nothing: an id is 128 random bits and every route needs a token            | Per-address limits, and the database's total limits                             |
+| Someone who fills a database                | That one app refuses new streams and batches until it is cleaned up        | Limits a stream and in all. Data already held is never touched                  |
 | A holder of a read-only share               | One stream, read, for as long as it exists                                 | No write token; HKDF does not run backwards to the key or another stream        |
 | Someone who changes a batch in the database | A batch that will not open, and devices that stop at it and say so         | AES-GCM, with the stream id and header authenticated                            |
 | Someone who replays an old batch            | Nothing new: batches only add, and filing one twice changes nothing        | The server's numbering; the later-wins table                                    |

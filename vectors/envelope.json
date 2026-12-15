@@ -2,50 +2,50 @@
   "about": "specs/sync.md § A batch. Written by tools/vectors.py. The sealed bytes depend on the gzip used, so a reader checks that each body opens to its result, and that its own sealing of `document` with `nonce` opens to `document`.",
   "root": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
   "sealed": {
-    "stream": "knurl",
+    "stream": "log",
     "nonce": "000102030405060708090a0b",
     "document": "{\"format\":1,\"entries\":[{\"type\":\"set\",\"id\":\"s-1\",\"v\":1,\"data\":{\"kg\":100,\"reps\":5}},{\"type\":\"set\",\"id\":\"s-2\",\"v\":1}]}",
-    "body": "AY8BrYzS4ta1ZtLBMC2FZv0AAQIDBAUGBwgJCgvx9_mqRk8RQpqyqVuYvVlQYJ3ObOTqQGBmgwyO3qmu_lyg2LHvSvkyRRHsksQk0f5-T5Z4q492GRzzCedn9fd8VBnYKbjVMRmCrJlZl1iYA3hMQCn6FnjJFamXI7w_b5TvN45roagNkEggHGQrdgl7MFZzRWw"
+    "body": "AfjtPJC1pqMdEpIxwMd884QAAQIDBAUGBwgJCgsiWEMeD-5p6vovO3Dqs_DoyivtyA0JNHr8yNKBWQuTyEtn3z4t8XdnkM-kTDtzWfjxhPBNRyFJovvf3BEWIbbbWpBbiKM6rpDL5IGkglPZkV5Y94oRf-L23FsuISTOMT50_UMzW0gwsy4halzGDK9a62crNIw"
   },
   "open": [
     {
-      "stream": "knurl",
-      "body": "AY8BrYzS4ta1ZtLBMC2FZv0AAQIDBAUGBwgJCgvx9_mqRk8RQpqyqVuYvVlQYJ3ObOTqQGBmgwyO3qmu_lyg2LHvSvkyRRHsksQk0f5-T5Z4q492GRzzCedn9fd8VBnYKbjVMRmCrJlZl1iYA3hMQCn6FnjJFamXI7w_b5TvN45roagNkEggHGQrdgl7MFZzRWw",
+      "stream": "log",
+      "body": "AfjtPJC1pqMdEpIxwMd884QAAQIDBAUGBwgJCgsiWEMeD-5p6vovO3Dqs_DoyivtyA0JNHr8yNKBWQuTyEtn3z4t8XdnkM-kTDtzWfjxhPBNRyFJovvf3BEWIbbbWpBbiKM6rpDL5IGkglPZkV5Y94oRf-L23FsuISTOMT50_UMzW0gwsy4halzGDK9a62crNIw",
       "result": "{\"format\":1,\"entries\":[{\"type\":\"set\",\"id\":\"s-1\",\"v\":1,\"data\":{\"kg\":100,\"reps\":5}},{\"type\":\"set\",\"id\":\"s-2\",\"v\":1}]}",
       "why": "opens in its own stream"
     },
     {
-      "stream": "calories",
-      "body": "AY8BrYzS4ta1ZtLBMC2FZv0AAQIDBAUGBwgJCgvx9_mqRk8RQpqyqVuYvVlQYJ3ObOTqQGBmgwyO3qmu_lyg2LHvSvkyRRHsksQk0f5-T5Z4q492GRzzCedn9fd8VBnYKbjVMRmCrJlZl1iYA3hMQCn6FnjJFamXI7w_b5TvN45roagNkEggHGQrdgl7MFZzRWw",
+      "stream": "body",
+      "body": "AfjtPJC1pqMdEpIxwMd884QAAQIDBAUGBwgJCgsiWEMeD-5p6vovO3Dqs_DoyivtyA0JNHr8yNKBWQuTyEtn3z4t8XdnkM-kTDtzWfjxhPBNRyFJovvf3BEWIbbbWpBbiKM6rpDL5IGkglPZkV5Y94oRf-L23FsuISTOMT50_UMzW0gwsy4halzGDK9a62crNIw",
       "result": "will-not-open",
       "why": "another stream"
     },
     {
-      "stream": "knurl",
-      "body": "Ao8BrYzS4ta1ZtLBMC2FZv0AAQIDBAUGBwgJCgvx9_mqRk8RQpqyqVuYvVlQYJ3ObOTqQGBmgwyO3qmu_lyg2LHvSvkyRRHsksQk0f5-T5Z4q492GRzzCedn9fd8VBnYKbjVMRmCrJlZl1iYA3hMQCn6FnjJFamXI7w_b5TvN45roagNkEggHGQrdgl7MFZzRWw",
+      "stream": "log",
+      "body": "AvjtPJC1pqMdEpIxwMd884QAAQIDBAUGBwgJCgsiWEMeD-5p6vovO3Dqs_DoyivtyA0JNHr8yNKBWQuTyEtn3z4t8XdnkM-kTDtzWfjxhPBNRyFJovvf3BEWIbbbWpBbiKM6rpDL5IGkglPZkV5Y94oRf-L23FsuISTOMT50_UMzW0gwsy4halzGDK9a62crNIw",
       "result": "newer",
       "why": "an unknown version byte"
     },
     {
-      "stream": "knurl",
-      "body": "AY4BrYzS4ta1ZtLBMC2FZv0AAQIDBAUGBwgJCgvx9_mqRk8RQpqyqVuYvVlQYJ3ObOTqQGBmgwyO3qmu_lyg2LHvSvkyRRHsksQk0f5-T5Z4q492GRzzCedn9fd8VBnYKbjVMRmCrJlZl1iYA3hMQCn6FnjJFamXI7w_b5TvN45roagNkEggHGQrdgl7MFZzRWw",
+      "stream": "log",
+      "body": "AfntPJC1pqMdEpIxwMd884QAAQIDBAUGBwgJCgsiWEMeD-5p6vovO3Dqs_DoyivtyA0JNHr8yNKBWQuTyEtn3z4t8XdnkM-kTDtzWfjxhPBNRyFJovvf3BEWIbbbWpBbiKM6rpDL5IGkglPZkV5Y94oRf-L23FsuISTOMT50_UMzW0gwsy4halzGDK9a62crNIw",
       "result": "will-not-open",
       "why": "the commitment is not this key's"
     },
     {
-      "stream": "knurl",
-      "body": "AY8BrYzS4ta1ZtLBMC2FZv0AAQIDBAUGBwgJCgvx9_mqRk8RQpqyqVuYvVlQYJ3ObOTqQGBmgwyO3qmu_lyg2LHvSvkyRRHsksQk0f5-T5Z4q492GRzzCedn9fd8VBnYKbjVMRmCrJlZl1iYA3hMQCn6FnjJFamXI7w_b5TvN45roagNkEggHGQrdgl7MFZzRW0",
+      "stream": "log",
+      "body": "AfjtPJC1pqMdEpIxwMd884QAAQIDBAUGBwgJCgsiWEMeD-5p6vovO3Dqs_DoyivtyA0JNHr8yNKBWQuTyEtn3z4t8XdnkM-kTDtzWfjxhPBNRyFJovvf3BEWIbbbWpBbiKM6rpDL5IGkglPZkV5Y94oRf-L23FsuISTOMT50_UMzW0gwsy4halzGDK9a62crNI0",
       "result": "will-not-open",
       "why": "changed on the way"
     },
     {
-      "stream": "knurl",
-      "body": "AY8BrYzS4ta1ZtLBMC2F",
+      "stream": "log",
+      "body": "AfjtPJC1pqMdEpIxwMd8",
       "result": "will-not-open",
       "why": "too short"
     },
     {
-      "stream": "knurl",
+      "stream": "log",
       "body": "not base64url!",
       "result": "will-not-open",
       "why": "not base64url"

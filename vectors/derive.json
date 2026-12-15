@@ -3,51 +3,51 @@
   "cases": [
     {
       "root": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "stream": "knurl",
-      "secret": "a654f802c2d12cced8363a3661ffef222cb03f62d754eacf65ead2015e1f71b9",
-      "id": "Su_8zJJ_nY13x_CDaRDs_Q",
-      "read": "b4v9nGwJzZWYVJRxPtjzPV8lXjyH4vlVgniJF8q8cCI",
-      "readHash": "327f1ed9debd337656287739cb55092b8ca4fb2e9724bea8c97c0ff0869e9d97",
-      "write": "b09BvLMKpIskxxD8UcAC9eq-AR3NXJYeIDlwX5TYPHw",
-      "writeHash": "5aea423fe92c5d1c7f6942128a859d0c9e6930d15a8d94d399cfe950eb5c84b2",
-      "seal": "1d1dd449ccaf81951234d5374d45d88586c4a64259a13b5c9de950ade917fd2e",
-      "commit": "8f01ad8cd2e2d6b566d2c1302d8566fd"
+      "stream": "log",
+      "secret": "9b7b4ab7b72ccdd0a79f416a39317ca9896271cf019beeb72e92b0acae042e9b",
+      "id": "vikXFVIn0A1ETke65wlaiw",
+      "read": "ubp3tRa2uebEbNzN87O1FnKChReg4vB59hEXISwi54E",
+      "readHash": "0198193a12504b600364d1c8d73674fc1b9d7feb6aa9371fcaf1afe4976ca656",
+      "write": "qGPPC-eCn94M2ExlS3sYe_8IhDEOjGojWTH0iDIu7B4",
+      "writeHash": "fee0e0701dfca33e8e3689ed00348382757ea85f519d578a14fb6f3f6d3cf39a",
+      "seal": "2209af7e315e613cd2f9ea52920c5b0cd1fb6b8a75df4310fbd7991d36cd7950",
+      "commit": "f8ed3c90b5a6a31d129231c0c77cf384"
     },
     {
       "root": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
-      "stream": "calories",
-      "secret": "e3a23a2b8c3de92d3740ebb82b3e125b71072b448e0f7819e88048a5d37307f5",
-      "id": "hBNGzDRgBe0bNsV9gUcc5g",
-      "read": "nZqpMHphVT3KLGyGunzSoOsfBo3mpZmugAfv21DiKKM",
-      "readHash": "782fd167ed59a245bebcc6813e551959817cc8b8e09399cd03e3f8428fdd0c7b",
-      "write": "KdeNxf7thDK66cM2RBwswKSeecMIKAvQjZjG9ChsBzE",
-      "writeHash": "d1ad531948f010ab15ad502cf70403fc72d3701a10205202dc4442ef74ae3cc1",
-      "seal": "c00e98bd4c2ddabf328cc76a37df31ede528f9fc084e7d0d97e4fdfea2cd1254",
-      "commit": "ac3ffa8fcf4993d803141c3a9769564d"
+      "stream": "body",
+      "secret": "8ca7977d6f0a08951cff8299105ab74a57cd4e70fbdab43483a29d2d0a1aa4db",
+      "id": "m--wTQhw_PwR_JcMsS4pww",
+      "read": "VfraiT7FmitVqb4hCQ1jEV-5iYCLTizdyQXSHbENDBk",
+      "readHash": "c9ae0ac1f3650eba976037ce6d00954a969411b791e3feabf51cc16eaf3dfc5c",
+      "write": "ZWG8gBZyUsGxmZJsmtMBRjQQiyXKJCIUEgJTdE0Tz9c",
+      "writeHash": "cd746909466e8d7ebc135bc2e0f60e53d1a0f69ca34d2417e6359164ed4143df",
+      "seal": "0f27bcbdbc36f34c9e6c2b838f265f3f4fbb926117022961e12215d1e8de75e2",
+      "commit": "f11872c324bf8d48c3d453ed8b5f1c47"
     },
     {
       "root": "0000000000000000000000000000000000000000000000000000000000000000",
-      "stream": "knurl",
-      "secret": "e5cb5cdadb62cbe7104191839d0ae627ec835c01620e6473f3647182d37ae97e",
-      "id": "x_kQvuDSKJ15e2OAnE4PmA",
-      "read": "wAY8p5dHuuqrakALEMeVzQMqXfhr2V-hkxu0YeCIasE",
-      "readHash": "ee3233fb26f95bb8462e02925e9bbc9ae79036eae280052a85058f0f0ce0d19b",
-      "write": "SQu8yHWaBNWHAVK8OrrYmXyl0_bh65is2PsYMRFIrNk",
-      "writeHash": "5eebef7bea098752ec2bd16dcc8701adcb49ea975bb0b1ec4d849fbb63946907",
-      "seal": "2eae2b46e7e35db0ee968f767b2f3607a1973436dd91aa60af5583fceeace55f",
-      "commit": "6e1a4f8f59187c1d90818381cbfc1de3"
+      "stream": "log",
+      "secret": "d75a37114c5ffe13598b59a2fc0323c73ad95e893517afa7ca32dcb326ea2883",
+      "id": "jrbTB5zMh-JnZ3mQASwe5g",
+      "read": "2NiDY2QBlgaa3HeH0ykuSdYFRmH-ktnEVf09YDKb_88",
+      "readHash": "9a2e1254609c2bd81d47cd0f7482d14a16dfa8d2b0b7d7ebe9cc103c92769c35",
+      "write": "12iX3Rrowyi2DfasLTRM9lkxdwUxxpqwuqzdsuEtwl4",
+      "writeHash": "47a55f651344ae766ed1e4b974b999f6db0dfc1831290f8f01c3c57b13a8e3a9",
+      "seal": "f73cb3c672dbb9942b3245bebdadc806fca88882a2ec8a1cf9b77dacd082407c",
+      "commit": "11ac1f66bddb09d7d8d903d6035092fe"
     },
     {
       "root": "0000000000000000000000000000000000000000000000000000000000000000",
-      "stream": "calories",
-      "secret": "f1c6184071d2a36c70cb71ededeed6d235902b7279c656a7879223b0240bff14",
-      "id": "Ni9y7gVbtGUTH_cd36_1WA",
-      "read": "9fb5il5fszzxTmdM3wla9q64rO2xhbP6jYtRQ_uxVVA",
-      "readHash": "04fd62f38f023f42468e61445cc5a27bbd64c8353dd25b7790b75e6c8b7a381a",
-      "write": "hTwFxutl_46McbuXAZCMpmJrB9tSsjrM8c6baJxTE08",
-      "writeHash": "525af8ec073115c60bc63ff4402872e53a7cc83f8dab4c35fe751d1b1e3fd876",
-      "seal": "ea19ae8840c5b516843ac4b98deb4091c60f47fd9bcb43c8a9ce6db3a91c5d8b",
-      "commit": "589b3f90759e2039598df1a19516bdcd"
+      "stream": "body",
+      "secret": "6d25a59cf7de63420ec45fccc3c25ccb316ec9387cccab6068faeaf0d26ab645",
+      "id": "9cLnLbM6D-SViNiaeQ0-kQ",
+      "read": "LH9cdCw7LJVRqoYfyxujMOjNq2Wbj-QBwTkC8q7nyjk",
+      "readHash": "3d6250e81d6b7f71a9de1092867af05dfa54405bc2cf3d12c7810564ab999211",
+      "write": "KQClpJNlUW-GeCf0xf11MVO-YiFHvV3zzfAwlk5yhpQ",
+      "writeHash": "bfdc48a337818a7f8c409fd38df95dc6bb6f215b0a3743adfae2c319b1229d96",
+      "seal": "55455def790c25b9121adf58a47ede564f52c458b65491c310f93e37e0c6b890",
+      "commit": "514f8e64a89c9656db2bd1cef1aadf1e"
     }
   ]
 }

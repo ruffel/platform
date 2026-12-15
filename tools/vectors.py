@@ -160,7 +160,7 @@ def key_cases() -> dict:
 def derive_cases() -> dict:
     cases = []
     for root in ROOTS[:2]:
-        for name in ("knurl", "calories"):
+        for name in ("log", "body"):
             s = stream(root, name)
             cases.append(
                 {
@@ -184,7 +184,7 @@ def derive_cases() -> dict:
 
 def envelope_cases() -> dict:
     root = ROOTS[0]
-    knurl, other = stream(root, "knurl"), stream(root, "calories")
+    log, other = stream(root, "log"), stream(root, "body")
     doc = json.dumps(
         {
             "format": 1,
@@ -196,7 +196,7 @@ def envelope_cases() -> dict:
         separators=(",", ":"),
     )
     nonce = bytes(range(12))
-    good = seal(knurl, doc, nonce)
+    good = seal(log, doc, nonce)
     raw = bytearray(unb64url(good))
 
     newer = bytearray(raw)
@@ -207,15 +207,15 @@ def envelope_cases() -> dict:
     bad_tag[-1] ^= 1
 
     opens = [
-        {"stream": "knurl", "body": good, "result": doc, "why": "opens in its own stream"},
-        {"stream": "calories", "body": good, "result": "will-not-open", "why": "another stream"},
-        {"stream": "knurl", "body": b64url(bytes(newer)), "result": "newer", "why": "an unknown version byte"},
-        {"stream": "knurl", "body": b64url(bytes(bad_commit)), "result": "will-not-open", "why": "the commitment is not this key's"},
-        {"stream": "knurl", "body": b64url(bytes(bad_tag)), "result": "will-not-open", "why": "changed on the way"},
-        {"stream": "knurl", "body": good[:20], "result": "will-not-open", "why": "too short"},
-        {"stream": "knurl", "body": "not base64url!", "result": "will-not-open", "why": "not base64url"},
+        {"stream": "log", "body": good, "result": doc, "why": "opens in its own stream"},
+        {"stream": "body", "body": good, "result": "will-not-open", "why": "another stream"},
+        {"stream": "log", "body": b64url(bytes(newer)), "result": "newer", "why": "an unknown version byte"},
+        {"stream": "log", "body": b64url(bytes(bad_commit)), "result": "will-not-open", "why": "the commitment is not this key's"},
+        {"stream": "log", "body": b64url(bytes(bad_tag)), "result": "will-not-open", "why": "changed on the way"},
+        {"stream": "log", "body": good[:20], "result": "will-not-open", "why": "too short"},
+        {"stream": "log", "body": "not base64url!", "result": "will-not-open", "why": "not base64url"},
     ]
-    streams = {"knurl": knurl, "calories": other}
+    streams = {"log": log, "body": other}
     for case in opens:
         assert open_batch(streams[case["stream"]], case["body"]) == case["result"], case
     return {
@@ -226,7 +226,7 @@ def envelope_cases() -> dict:
             "`nonce` opens to `document`."
         ),
         "root": root.hex(),
-        "sealed": {"stream": "knurl", "nonce": nonce.hex(), "document": doc, "body": good},
+        "sealed": {"stream": "log", "nonce": nonce.hex(), "document": doc, "body": good},
         "open": opens,
     }
 

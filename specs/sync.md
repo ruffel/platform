@@ -6,8 +6,14 @@ another device up to date, and brings a history back after a browser clears
 its storage. The server keeps what it is given, in the order it arrived,
 and cannot read any of it.
 
-- **A stream**: one numbered log on the server. An app keeps its data in one
-  or more streams, each opened by the key ([key.md](key.md)).
+**Each app stands alone.** It has its own key ([key.md](key.md)), its own
+store on the device, and its own database behind its own Worker. This
+library is the code they share, and no server or data is shared between
+them.
+
+- **A stream**: one numbered log in an app's database. An app keeps its data
+  in one stream, or in more where part of it is to be shared apart from the
+  rest, each opened by the app's key.
 - **A batch**: what a device had not yet sent at one sync, sealed as one
   piece. A stream is a numbered list of batches and nothing else.
 - **An entry**: one thing an app keeps, such as a set or a bodyweight, as it
@@ -83,8 +89,9 @@ is never ahead of what was filed and a batch filed twice changes nothing.
 
 ## The server
 
-The app's own Worker forwards `/sync/*` to the sync server over a service
-binding, so the browser only ever talks to the app's own address.
+Each app's own Worker answers `/sync/*` with the library's server rules
+over that app's own D1 database, so the browser only ever talks to the
+app's own address, and no app's outage or full database touches another.
 
 ```
 PUT    /sync/v2/{stream}            make a stream          { "read": read token }
@@ -128,7 +135,7 @@ Every answer carries X-Ruffel-Sync and Cache-Control: no-store.
 | A sealed batch | 1,000,000 characters                             |
 | A page         | 50 batches or 1,500,000 characters, at least one |
 | A stream       | 50 MB                                            |
-| The server     | 1,000 streams and 400 MB in all                  |
+| A database     | 1,000 streams and 400 MB in all                  |
 | One address    | 5 new streams and 120 requests a minute          |
 
 ```sql
@@ -196,9 +203,10 @@ An entry is written unsent whenever the app changes it.
 
 ## Sharing
 
-Designed now, built later. To let someone read one stream, such as an
-instructor reading a class's practice, the owner hands over that stream's
-secret as a string in the key's form with the prefix `RUFFEL1S-`.
+Designed now, built later. To let someone, or another app, read one stream,
+such as an instructor reading a class's practice or a calorie tracker
+reading knurl's bodyweight, the owner hands over that stream's secret as a
+string in the key's form with the prefix `RUFFEL1S-`.
 
 - The secret gives the stream's id, read token and sealing key, so its
   holder can read and open that stream.
@@ -207,7 +215,8 @@ secret as a string in the key's form with the prefix `RUFFEL1S-`.
   the key.
 - It cannot be taken back. Ending a share means moving the data to a stream
   under a new name and deleting the old one; that move is designed when
-  sharing is built.
+  sharing is built, and so is how a reader in another app reaches the
+  owner's app's server.
 
 ## Versions
 
@@ -229,5 +238,6 @@ entry, and their vectors with them.
 - Updates as they happen. A device learns at its next sync.
 - Checkpoints. The log only grows until logs are large enough to need one.
 - Changing the key in one step.
+- A server or a key shared between apps.
 - A chain from each batch to the last.
 - Several people editing the same thing at once.
