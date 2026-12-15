@@ -1,0 +1,73 @@
+{
+  "about": "specs/key.md § Its string form. Written by tools/vectors.py.",
+  "shown": [
+    {
+      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "string": "RUFFEL1-000G40-R40M30-E20918-5GR38E-1W8124-GK2GAH-C5RR34-D1P70X-3RFP63"
+    },
+    {
+      "key": "0000000000000000000000000000000000000000000000000000000000000000",
+      "string": "RUFFEL1-000000-000000-000000-000000-000000-000000-000000-000000-0006CT"
+    },
+    {
+      "key": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "string": "RUFFEL1-ZZZZZZ-ZZZZZZ-ZZZZZZ-ZZZZZZ-ZZZZZZ-ZZZZZZ-ZZZZZZ-ZZZZZZ-ZZZTZ5"
+    },
+    {
+      "key": "b07dfa91f81ff04b5828feb0b6a48ffe0bc144087fc260a649b562ebfba13640",
+      "string": "RUFFEL1-P1YZN4-FR3ZR4-PP18ZT-RBD94F-ZR5W2H-08FZ16-19J9PN-HEQYX1-6S05E9"
+    }
+  ],
+  "read": [
+    {
+      "input": "ruffel1-000g40-r40m30-e20918-5gr38e-1w8124-gk2gah-c5rr34-d1p70x-3rfp63",
+      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "why": "case is ignored"
+    },
+    {
+      "input": "RUFFEL1 000G40 R40M30 E20918 5GR38E 1W8124 GK2GAH C5RR34 D1P70X 3RFP63",
+      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "why": "spaces for dashes"
+    },
+    {
+      "input": "000G40R40M30E209185GR38E1W8124GK2GAHC5RR34D1P70X3RFP63",
+      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "why": "no prefix, no dashes"
+    },
+    {
+      "input": "RUFFELI-000G40-R40M30-E20918-5GR38E-1W8124-GK2GAH-C5RR34-D1P70X-3RFP63",
+      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "why": "I typed for the prefix's 1"
+    },
+    {
+      "input": "RUFFEL1-oooG4o-R4oM3o-E2o9l8-5GR38E-lW8l24-GK2GAH-C5RR34-DlP7oX-3RFP63",
+      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "why": "l for 1 and o for 0"
+    },
+    {
+      "input": "RUFFEL1-000G40-R40M30-E20918-5GR38E-1W8124-GK2GAH-C5RR34-D1P70X-3RFP60",
+      "key": null,
+      "why": "the check does not match"
+    },
+    {
+      "input": "RUFFEL1-000G40-R40M30-E20918-5GR38E-1W8124-GK2GAH-C5RR34-D1P70X-3RFP6",
+      "key": null,
+      "why": "a character short"
+    },
+    {
+      "input": "RUFFEL1-000G40-R40M30-E20918-5GR38E-1W8124-GK2GAH-C5RR34-D1P70X-3RFP630",
+      "key": null,
+      "why": "a character over"
+    },
+    {
+      "input": "RUFFEL1-U00G40-R40M30-E20918-5GR38E-1W8124-GK2GAH-C5RR34-D1P70X-3RFP63",
+      "key": null,
+      "why": "U is not Crockford base32"
+    },
+    {
+      "input": "",
+      "key": null,
+      "why": "empty"
+    }
+  ]
+}
