@@ -8,6 +8,7 @@
  * a caller names a stream and nothing else.
  */
 
+import { DOCUMENT_BYTES } from "../contracts/index.js";
 import {
   type Bytes,
   base64url,
@@ -161,9 +162,10 @@ export async function openStream(
           aes,
           whole.subarray(HEADER + NONCE),
         );
-        const document = new TextDecoder("utf-8", { fatal: true }).decode(
-          await gunzip(new Uint8Array(opened)),
-        );
+        // Held to a document's size as it is unzipped: see DOCUMENT_BYTES.
+        const unzipped = await gunzip(new Uint8Array(opened), DOCUMENT_BYTES);
+        if (!unzipped) return { kind: "will-not-open" };
+        const document = new TextDecoder("utf-8", { fatal: true }).decode(unzipped);
         return { kind: "opened", document };
       } catch {
         return { kind: "will-not-open" };

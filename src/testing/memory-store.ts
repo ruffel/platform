@@ -5,8 +5,8 @@
  */
 
 import {
+  checkEntry,
   type Entry,
-  isJson,
   type Row,
   type Stand,
   type Store,
@@ -37,9 +37,7 @@ export class MemoryStore implements Store {
   }
 
   async put(kept: Entry): Promise<void> {
-    if (kept.data !== undefined && !isJson(kept.data)) {
-      throw new TypeError("An entry's data must be what JSON carries.");
-    }
+    checkEntry(kept);
     this.#rows.set(at(kept.type, kept.id), row(kept, false));
   }
 

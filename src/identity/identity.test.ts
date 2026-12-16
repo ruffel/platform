@@ -8,6 +8,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { DOCUMENT_BYTES } from "../contracts/index.js";
 import { keyString, newKey, openStream, readKey } from "./index.js";
 
 const vectors = (name: string) =>
@@ -125,6 +126,22 @@ describe("a sealed batch", () => {
     const stream = await openStream(newKey(), "log");
     const [one, other] = await Promise.all([stream.seal("{}"), stream.seal("{}")]);
     expect(one).not.toBe(other);
+  });
+
+  it("opens a document of the most it may be, and nothing that unzips past it", async () => {
+    const stream = await openStream(newKey(), "log");
+    const most = "a".repeat(DOCUMENT_BYTES);
+    expect(await stream.open(await stream.seal(most))).toEqual({
+      kind: "opened",
+      document: most,
+    });
+    expect(await stream.open(await stream.seal(`${most}a`))).toEqual({
+      kind: "will-not-open",
+    });
+    // A few kilobytes, sealed properly, that unzip to far more.
+    const bomb = await stream.seal("a".repeat(DOCUMENT_BYTES * 16));
+    expect(bomb.length).toBeLessThan(200_000);
+    expect(await stream.open(bomb)).toEqual({ kind: "will-not-open" });
   });
 
   it("does not open another key's batch", async () => {

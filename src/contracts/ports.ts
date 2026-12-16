@@ -5,7 +5,7 @@
  * engine that uses it.
  */
 
-import type { Page } from "./wire.js";
+import { ENTRY_BYTES, type Page } from "./wire.js";
 
 // ── An entry ────────────────────────────────────────────────────────────────
 
@@ -30,6 +30,32 @@ export function isJson(value: unknown): value is Json {
   return (
     (made === Object.prototype || made === null) && Object.values(value).every(isJson)
   );
+}
+
+/**
+ * Hold an entry to what can be kept and sent, at the write: its data what
+ * JSON carries, and the whole of it no larger than fits a batch. It throws
+ * where the entry is neither, since that is the app's mistake and the write
+ * is where it can be seen.
+ */
+export function checkEntry(entry: Entry): void {
+  const fields = entry.data;
+  if (
+    fields !== undefined &&
+    (fields === null ||
+      typeof fields !== "object" ||
+      Array.isArray(fields) ||
+      !isJson(fields))
+  ) {
+    throw new TypeError("An entry's data must be an object of what JSON carries.");
+  }
+  const { type, id, v, data } = entry;
+  const text = JSON.stringify({ type, id, v, data });
+  // A character is at most three bytes, so most entries need no measuring.
+  if (text.length * 3 <= ENTRY_BYTES) return;
+  if (new TextEncoder().encode(text).length > ENTRY_BYTES) {
+    throw new RangeError(`An entry is at most ${ENTRY_BYTES} bytes as JSON.`);
+  }
 }
 
 /** One thing an app keeps, as it travels (specs/sync.md § The document). */
@@ -131,8 +157,8 @@ export interface Store {
   list(type: string): Promise<Entry[]>;
   /**
    * Keep an entry, in place of any held under its type and id. It is unsent.
-   * Data that JSON would not hand back as it was given is refused, with a
-   * `TypeError`, and nothing is kept: see {@link isJson}.
+   * An entry that could not be sent as it is, is refused, and nothing is
+   * kept: see {@link checkEntry}.
    */
   put(entry: Entry): Promise<void>;
   /** Remove an entry. What is kept is that it was removed, unsent. Nothing where none is held. */

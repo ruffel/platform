@@ -14,7 +14,8 @@ export const FORMAT = 1;
 /**
  * The most a batch's document holds before it is gzipped, in characters.
  * JSON seals to about a third of its size, and the server refuses a sealed
- * batch over a million characters.
+ * batch over a million characters. A reader holds a document to
+ * `DOCUMENT_BYTES`, which this stays under whatever the characters are.
  */
 export const PIECE = 1_000_000;
 

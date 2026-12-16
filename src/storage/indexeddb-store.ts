@@ -9,8 +9,8 @@
  */
 
 import {
+  checkEntry,
   type Entry,
-  isJson,
   type Row,
   type Stand,
   type Store,
@@ -157,9 +157,7 @@ export function indexedDbStore(name: string, factory: IDBFactory): Store {
     },
 
     async put(given) {
-      if (given.data !== undefined && !isJson(given.data)) {
-        throw new TypeError("An entry's data must be what JSON carries.");
-      }
+      checkEntry(given);
       return within("readwrite", async (rows) => {
         rows.put(kept(given, false));
       });

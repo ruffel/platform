@@ -9,6 +9,7 @@
 export {
   type Added,
   type Asked,
+  checkEntry,
   type Entry,
   isJson,
   type Json,
@@ -20,6 +21,8 @@ export {
   type Vault,
 } from "./ports.js";
 export {
+  DOCUMENT_BYTES,
+  ENTRY_BYTES,
   HEALTH_ROUTE,
   type Health,
   isPage,

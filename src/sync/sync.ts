@@ -63,7 +63,7 @@ export interface SyncAdapters {
   lock?: (work: () => Promise<void>) => Promise<void>;
   /** The random source a key and a nonce are made from; the platform's where absent. */
   random?: (length: number) => Uint8Array;
-  /** The most a batch's document holds; a megabyte where absent. */
+  /** The most a batch's document holds, where less than the megabyte it may. */
   piece?: number;
   /**
    * A sync filed something the app shows: it reads its store again, and
@@ -154,7 +154,8 @@ export function webLock(
 export function createSync(adapters: SyncAdapters): Sync {
   const { store, vault, now, after, types } = adapters;
   const lock = adapters.lock ?? ((work) => work());
-  const piece = adapters.piece ?? PIECE;
+  // Never more than a document may hold: a larger one would not be read back.
+  const piece = Math.min(adapters.piece ?? PIECE, PIECE);
   const open = (key: Uint8Array) => openStream(key, adapters.stream, adapters.random);
 
   let state: SyncState = {

@@ -10,7 +10,13 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { Entry, Limits, Store, Vault } from "../contracts/index.js";
+import {
+  ENTRY_BYTES,
+  type Entry,
+  type Limits,
+  type Store,
+  type Vault,
+} from "../contracts/index.js";
 import { openStream, readKey } from "../identity/index.js";
 import { MemoryStore, MemoryVault } from "../testing/index.js";
 import {
@@ -167,11 +173,12 @@ describe("turning sync on", () => {
   it("puts less in a batch whose sealed text would pass the server's limit", async () => {
     // Random text does not shrink when it is gzipped, so well under a
     // megabyte of it seals to more than the million characters a batch may
-    // be. Each note here is 300,000 characters and seals to about 700,000.
+    // be. Each note here is 230,000 characters, just under the most an
+    // entry may be, and seals to about 550,000.
     const noise = (seed: number) => {
       let state = seed;
       let out = "";
-      while (out.length < 300_000) {
+      while (out.length < 230_000) {
         // xorshift32: random enough that gzip finds nothing to fold.
         state ^= state << 13;
         state ^= state >>> 17;
@@ -196,6 +203,57 @@ describe("turning sync on", () => {
     expect(desk.sync.state.stopped).toBeNull();
     expect(desk.sync.state.unsent).toBe(0);
     expect(await batches(vault, desk.sync.state.key)).toBe(3);
+  });
+
+  it("sends by itself the largest entry a store keeps, however little gzip saves", async () => {
+    // Random printable characters: about the worst text there is for gzip.
+    let state = 7;
+    let note = "";
+    while (note.length < ENTRY_BYTES - 100) {
+      state ^= state << 13;
+      state ^= state >>> 17;
+      state ^= state << 5;
+      // From "#" to "~", leaving out the backslash: one byte each, as JSON too.
+      const code = 35 + ((state >>> 0) % 92);
+      note += String.fromCharCode(code === 92 ? 35 : code);
+    }
+    const largest = { type: "set", id: "big", v: 1, data: { note } };
+    expect(new TextEncoder().encode(JSON.stringify(largest)).length).toBeGreaterThan(
+      ENTRY_BYTES - 100,
+    );
+    const { vault, desk, phone } = await paired();
+    const before = await batches(vault, desk.sync.state.key);
+
+    await desk.store.put(largest);
+    await desk.store.put(set("after"));
+    await desk.sync.sync();
+    expect(desk.sync.state).toMatchObject({ stopped: null, unsent: 0 });
+    expect(await batches(vault, desk.sync.state.key)).toBe(before + 1);
+
+    await phone.sync.sync();
+    expect(phone.sync.state.stopped).toBeNull();
+    expect(await phone.store.list("set")).toHaveLength(2);
+  });
+
+  it("puts no more in a document than a device will read back, whatever it is told", async () => {
+    const vault = new MemoryVault();
+    // Told a piece may be ten times what a document may hold.
+    const desk = device(vault, { piece: 10_000_000 });
+    for (let at = 1; at <= 7; at += 1) {
+      await desk.store.put({
+        type: "set",
+        id: `n${at}`,
+        v: 1,
+        data: { note: "x".repeat(650_000) },
+      });
+    }
+    await desk.sync.turnOn();
+    expect(await batches(vault, desk.sync.state.key)).toBe(7);
+
+    const phone = device(vault);
+    expect(await phone.sync.join(desk.sync.state.key ?? "")).toBe("joined");
+    expect(phone.sync.state.stopped).toBeNull();
+    expect(await phone.store.list("set")).toHaveLength(7);
   });
 
   it("stops, rather than going round for ever, where the server says there is more and hands nothing", async () => {

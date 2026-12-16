@@ -52,6 +52,22 @@ export const LIMITS: Limits = {
 };
 
 /**
+ * The most an entry may be, as JSON, in bytes of UTF-8. A sealed batch is at
+ * most a million characters, which is 750,000 bytes of gzip; an entry this
+ * size fits one by itself even where gzip saves nothing, with room for the
+ * envelope around it. So no entry that can be kept can never be sent.
+ */
+export const ENTRY_BYTES = 700_000;
+
+/**
+ * The most a batch's document may be once unzipped, in bytes. A document is
+ * at most a million characters, which is at most three million bytes; a
+ * batch that inflates past this is no document a device wrote, and is read
+ * no further.
+ */
+export const DOCUMENT_BYTES = 4_000_000;
+
+/**
  * The page a stream of these batches gives for a place: those after it, in
  * order, until the next would be one too many or carry the page past its
  * characters. It always gives one where there is one, however large.

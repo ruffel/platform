@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { Entry, Row, Store } from "../contracts/index.js";
+import { ENTRY_BYTES, type Entry, type Row, type Store } from "../contracts/index.js";
 
 const set = (id: string, kg: number): Entry => ({
   type: "set",
@@ -81,11 +81,34 @@ export function describeStoreContract(
           store.put({ type: "set", id: "a", v: 1, data: data(value) }),
         ).rejects.toThrow(TypeError);
       }
+      // And data that is no object at all, which no device would read back.
+      for (const whole of [[1, 2], "text", null]) {
+        const entry = { type: "set", id: "a", v: 1, data: whole } as unknown as Entry;
+        await expect(store.put(entry)).rejects.toThrow(TypeError);
+      }
       // What was held is held still, and what JSON carries is kept.
       expect(await store.list("set")).toEqual([set("a", 100)]);
       const fine = { kg: 0, note: null, tags: ["a", { b: [true, -1.5] }] };
       await store.put({ type: "set", id: "b", v: 1, data: fine });
       expect(byId(await store.list("set"))[1]?.data).toEqual(fine);
+    });
+
+    it("refuses an entry larger than fits a batch, and keeps the largest that does", async () => {
+      const store = await make();
+      const sized = (bytes: number, fill: string): Entry => {
+        const empty: Entry = { type: "set", id: "big", v: 1, data: { note: "" } };
+        const room = bytes - new TextEncoder().encode(JSON.stringify(empty)).length;
+        const each = new TextEncoder().encode(fill).length;
+        return { ...empty, data: { note: fill.repeat(room / each) } };
+      };
+      await expect(store.put(sized(ENTRY_BYTES + 1, "x"))).rejects.toThrow(RangeError);
+      // Counted in bytes, not characters: these are three bytes each.
+      await expect(store.put(sized(ENTRY_BYTES + 3, "漢"))).rejects.toThrow(RangeError);
+      expect(await store.list("set")).toEqual([]);
+
+      await store.put(sized(ENTRY_BYTES, "x"));
+      await store.put({ ...sized(ENTRY_BYTES - 2, "漢"), id: "wide" });
+      expect(await store.list("set")).toHaveLength(2);
     });
 
     it("removes an entry, and keeps that it was removed to say so", async () => {
