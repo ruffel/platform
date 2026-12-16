@@ -88,6 +88,22 @@ export function describeVaultContract(
       expect(asked.page.batches.every((batch) => batch.at > 0)).toBe(true);
     });
 
+    it("hands back a copy: changing it changes nothing kept", async () => {
+      const vault = await made();
+      await vault.add(STREAM, WRITE, 0, "first");
+      const asked = await vault.after(STREAM, READ, 0);
+      if (asked.kind !== "page") throw new Error(asked.kind);
+      const [batch] = asked.page.batches;
+      if (batch) {
+        batch.body = "changed";
+        batch.seq = 7;
+      }
+      const again = await vault.after(STREAM, READ, 0);
+      expect(again.kind === "page" && again.page.batches).toMatchObject([
+        { seq: 1, body: "first" },
+      ]);
+    });
+
     it("gives only what came after the place asked from", async () => {
       const vault = await made();
       await vault.add(STREAM, WRITE, 0, "first");

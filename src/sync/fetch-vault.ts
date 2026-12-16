@@ -81,7 +81,10 @@ export function fetchVault(
       });
       if (answer?.status === 200) {
         const seq = (answer.body as { seq?: unknown } | null)?.seq;
-        if (typeof seq === "number") return { kind: "added", seq };
+        // A batch added after a place is the next, and nothing else is an
+        // answer to keep as this device's place.
+        if (seq === after + 1) return { kind: "added", seq };
+        return { kind: "unreachable" };
       }
       if (answer?.status === 409 && isPage(answer.body)) {
         return { kind: "behind", page: answer.body };

@@ -166,6 +166,7 @@ CREATE TABLE batch (
   stream TEXT    NOT NULL,
   seq    INTEGER NOT NULL,
   at     INTEGER NOT NULL,       -- when it arrived, by the server's clock
+  bytes  INTEGER NOT NULL,       -- its body's length, to page by without reading it
   body   TEXT    NOT NULL,       -- sealed
   PRIMARY KEY (stream, seq)
 ) STRICT;

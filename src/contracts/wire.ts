@@ -97,15 +97,19 @@ export interface Health {
 export function isPage(value: unknown): value is Page {
   if (typeof value !== "object" || value === null) return false;
   const page = value as Record<string, unknown>;
+  // A head or a number that is no place in a log is not the server's
+  // answer, whatever sent it: a device would keep it as its place.
   return (
-    typeof page.head === "number" &&
+    Number.isSafeInteger(page.head) &&
+    (page.head as number) >= 0 &&
     typeof page.more === "boolean" &&
     Array.isArray(page.batches) &&
     page.batches.every(
       (batch: unknown) =>
         typeof batch === "object" &&
         batch !== null &&
-        typeof (batch as Sealed).seq === "number" &&
+        Number.isSafeInteger((batch as Sealed).seq) &&
+        (batch as Sealed).seq >= 1 &&
         typeof (batch as Sealed).at === "number" &&
         typeof (batch as Sealed).body === "string",
     )

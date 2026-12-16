@@ -68,7 +68,7 @@ export function d1(db: D1Database): StreamDb {
       const rows = await db
         .prepare(
           "WITH near AS (" +
-            "SELECT seq, LENGTH(body) AS chars FROM batch " +
+            "SELECT seq, bytes AS chars FROM batch " +
             "WHERE stream = ?1 AND seq > ?2 ORDER BY seq LIMIT ?3" +
             "), run AS (" +
             "SELECT seq, ROW_NUMBER() OVER (ORDER BY seq) AS nth, " +
@@ -91,8 +91,8 @@ export function d1(db: D1Database): StreamDb {
       const [, moved] = await db.batch([
         db
           .prepare(
-            "INSERT INTO batch (stream, seq, at, body) " +
-              `SELECT ?1, ?2 + 1, ?3, ?4 FROM stream WHERE ${while_}`,
+            "INSERT INTO batch (stream, seq, at, bytes, body) " +
+              `SELECT ?1, ?2 + 1, ?3, ?5, ?4 FROM stream WHERE ${while_}`,
           )
           .bind(id, head, at, body, body.length, quota, stored),
         db

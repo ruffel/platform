@@ -638,6 +638,29 @@ describe("what goes wrong on the way", () => {
   });
 });
 
+describe("an entry this build does not know, in its own store", () => {
+  it("is not sent, since every device would stop at it for good", async () => {
+    const { vault, desk, phone } = await paired();
+    const before = await batches(vault, desk.sync.state.key);
+
+    // Kept by a newer build of the app, in another tab of this browser.
+    await desk.store.put({ type: "plan", id: "p", v: 1, data: { name: "next" } });
+    await desk.sync.sync();
+    expect(desk.sync.state.stopped).toBe("newer");
+    expect(await batches(vault, desk.sync.state.key)).toBe(before);
+
+    await desk.store.remove("plan", "p");
+    await desk.store.put({ ...set("a"), v: 2 });
+    await desk.sync.sync();
+    expect(desk.sync.state.stopped).toBe("newer");
+    expect(await batches(vault, desk.sync.state.key)).toBe(before);
+
+    // And the other device was never stopped by it.
+    await phone.sync.sync();
+    expect(phone.sync.state.stopped).toBeNull();
+  });
+});
+
 describe("another tab changes the key while a sync runs", () => {
   /** Another stream's key, as another tab would join with. */
   async function anotherKey(vault: Vault): Promise<string> {
@@ -847,11 +870,12 @@ describe("when a device syncs", () => {
 
     phone.wait(VISIBLE_MS - 1);
     phone.sync.visible();
-    await Promise.resolve();
+    await turn();
     expect(phone.sync.state.busy).toBe(false);
 
     phone.wait(2);
     phone.sync.visible();
+    await turn();
     expect(phone.sync.state.busy).toBe(true);
     await phone.sync.sync();
     expect(await phone.ids()).toEqual(["a"]);
@@ -972,9 +996,29 @@ describe("when a device syncs", () => {
     offline = false;
     desk.wait(1_000);
     desk.sync.visible();
+    await turn();
     expect(desk.sync.state.busy).toBe(true);
     await desk.sync.sync();
     expect(desk.sync.state).toMatchObject({ stopped: null, unsent: 0 });
+  });
+
+  it("syncs when the tab comes back after another tab turned sync on", async () => {
+    const { vault, desk } = await paired();
+    await desk.store.put(set("a"));
+    await desk.sync.sync();
+    // A tab that loaded with sync off, over a store another tab then joined with.
+    const late = device(vault);
+    await late.sync.load();
+    await late.store.turnOn(desk.sync.state.key ?? "");
+    expect(late.sync.state.on).toBe(false);
+
+    // Nothing but the tab coming back: no write here, and no sync asked for.
+    late.sync.visible();
+    await turn();
+    while (late.sync.state.busy) await turn();
+
+    expect(late.sync.state.on).toBe(true);
+    expect(await late.ids()).toEqual(["a"]);
   });
 
   it("settles and syncs an entry kept after another tab turned sync on", async () => {

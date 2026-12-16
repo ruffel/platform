@@ -32,6 +32,48 @@ describe("the vault over HTTP", () => {
     expect(ended).toBe(4);
   });
 
+  /** A vault whose server answers every request with this. */
+  const answering = (status: number, body: unknown) =>
+    fetchVault(
+      async () =>
+        new Response(JSON.stringify(body), { status, headers: { [SPEAKS]: "1" } }),
+    );
+
+  it("takes no page whose head or numbers are no place in a log", async () => {
+    const batch = { seq: 1, at: 0, body: "body" };
+    for (const page of [
+      { head: -1, batches: [], more: false },
+      { head: 1.5, batches: [], more: false },
+      { head: 2 ** 60, batches: [], more: false },
+      { head: 1, batches: [{ ...batch, seq: 0 }], more: false },
+      { head: 1, batches: [{ ...batch, seq: 0.5 }], more: false },
+    ]) {
+      expect(await answering(200, page).after("stream", "read", 0)).toEqual({
+        kind: "unreachable",
+      });
+      expect(await answering(409, page).add("stream", "write", 0, "body")).toEqual({
+        kind: "unreachable",
+      });
+    }
+    const good = { head: 1, batches: [batch], more: false };
+    expect(await answering(200, good).after("stream", "read", 0)).toEqual({
+      kind: "page",
+      page: good,
+    });
+  });
+
+  it("takes a batch as added only at the number after the place it named", async () => {
+    for (const seq of [-1, 0, 4, 6, 5.5, "5"]) {
+      expect(await answering(200, { seq }).add("stream", "write", 4, "body")).toEqual({
+        kind: "unreachable",
+      });
+    }
+    expect(await answering(200, { seq: 5 }).add("stream", "write", 4, "body")).toEqual({
+      kind: "added",
+      seq: 5,
+    });
+  });
+
   it("counts an answer whose body never ends as the server out of reach", async () => {
     const vault = fetchVault(
       async () =>

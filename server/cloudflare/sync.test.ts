@@ -107,6 +107,14 @@ describe("the server over D1", () => {
     await vault.add("stream", "write", 1, "678");
     const db = d1(proxy.env.DB);
     expect(await db.stream("stream")).toMatchObject({ head: 2, chars: 8 });
+    // Each batch's own length is kept beside it, to page by.
+    const lengths = await proxy.env.DB.prepare(
+      "SELECT bytes, LENGTH(body) AS length FROM batch ORDER BY seq",
+    ).all();
+    expect(lengths.results).toEqual([
+      { bytes: 5, length: 5 },
+      { bytes: 3, length: 3 },
+    ]);
     expect(await db.add("stream", 2, 9, "123", 10, 100)).toBe(false);
     expect(await db.stream("stream")).toMatchObject({ head: 2, chars: 8 });
   });

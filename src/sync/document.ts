@@ -53,6 +53,14 @@ export function firstPiece(owed: readonly Entry[], limit = PIECE): Piece | null 
   return { text: JSON.stringify({ format: FORMAT, entries }), entries };
 }
 
+/** Whether this build knows every one of some entries: its type, at its version or an earlier. */
+export function knows(types: Types, entries: readonly Entry[]): boolean {
+  return entries.every((entry) => {
+    const known = Object.hasOwn(types, entry.type) ? types[entry.type] : undefined;
+    return known !== undefined && entry.v <= known;
+  });
+}
+
 /** A document as it was read. */
 export type Read =
   | { kind: "read"; entries: Entry[] }
@@ -102,9 +110,9 @@ export function readDocument(text: string, types: Types): Read {
     ) {
       return { kind: "unreadable" };
     }
-    const known = Object.hasOwn(types, value.type) ? types[value.type] : undefined;
-    if (known === undefined || value.v > known) newer = true;
-    entries.push(bare(value as unknown as Entry));
+    const entry = bare(value as unknown as Entry);
+    if (!knows(types, [entry])) newer = true;
+    entries.push(entry);
   }
   return newer ? { kind: "newer" } : { kind: "read", entries };
 }

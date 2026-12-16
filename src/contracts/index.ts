@@ -10,6 +10,7 @@ export type {
   Added,
   Asked,
   Entry,
+  Json,
   Made,
   Removed,
   Row,

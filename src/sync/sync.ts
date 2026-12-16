@@ -20,7 +20,7 @@ import {
   type Vault,
 } from "../contracts/index.js";
 import { keyString, newKey, openStream, readKey } from "../identity/index.js";
-import { firstPiece, PIECE, readDocument, type Types } from "./document.js";
+import { firstPiece, knows, PIECE, readDocument, type Types } from "./document.js";
 import { file, markSent } from "./merge.js";
 
 /** What stopped a sync, each of them leaving the device's entries as they were. */
@@ -31,7 +31,10 @@ export type Stopped =
   | "refused"
   /** The synced copy is full: nothing more is sent, and what arrives is still filed. */
   | "full"
-  /** A batch written by a newer app: this device stops at it until it is updated. */
+  /**
+   * A batch written by a newer app, or an entry of one in this device's own
+   * store: this device stops at it until it is updated.
+   */
   | "newer"
   /** A batch that does not open under this key, or is no batch. */
   | "unreadable";
@@ -258,6 +261,11 @@ export function createSync(adapters: SyncAdapters): Sync {
         // have turned sync off, or joined another stream, while this one
         // waited: what the store holds is then not this stream's to be sent.
         if ((await store.stand())?.key !== stand.key) return null;
+        // What this build would refuse to read, it does not send: a batch in
+        // the log is there for good, and every device would stop at it. The
+        // store holds such an entry where a newer build of the app, in
+        // another tab, kept it.
+        if (owed && !knows(types, owed.entries)) return "newer";
         let page: Page;
         if (owed && !more) {
           const body = await stream.seal(owed.text);
@@ -487,10 +495,13 @@ export function createSync(adapters: SyncAdapters): Sync {
     },
 
     visible() {
-      if (!state.on) return;
-      // A sync the server did not answer is tried again at once: the
-      // connection coming back is what this was told of.
-      if (state.stopped === "unreachable" || now() - tried > VISIBLE_MS) void sync();
+      // Whether sync is on is read first, as for a nudge.
+      void refresh().then(() => {
+        if (!state.on || disposed) return;
+        // A sync the server did not answer is tried again at once: the
+        // connection coming back is what this was told of.
+        if (state.stopped === "unreachable" || now() - tried > VISIBLE_MS) void sync();
+      });
     },
 
     dispose() {

@@ -213,6 +213,21 @@ export function describeStoreContract(
       expect(await store.stand()).toEqual({ key: "key", place: 0 });
     });
 
+    it("keeps none of a step's rows when one of them cannot be kept", async () => {
+      const store = await make();
+      await store.put(set("a", 100));
+      await store.turnOn("key");
+      const unkeepable = { kg: () => 100 } as unknown as NonNullable<Entry["data"]>;
+      await expect(
+        store.step("key", 5, [set("a", 0)], () => [
+          { ...set("a", 110), sent: true },
+          { type: "set", id: "b", v: 1, data: unkeepable, sent: true },
+        ]),
+      ).rejects.toThrow();
+      expect(await store.list("set")).toEqual([set("a", 100)]);
+      expect(await store.stand()).toEqual({ key: "key", place: 0 });
+    });
+
     it("keeps a removal that arrives", async () => {
       const store = await make();
       await store.put(set("a", 100));

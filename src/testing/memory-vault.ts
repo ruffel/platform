@@ -10,6 +10,7 @@ import {
   LIMITS,
   type Limits,
   type Made,
+  type Page,
   pageAfter,
   type Removed,
   type Sealed,
@@ -22,6 +23,12 @@ interface Held {
   batches: Sealed[];
   chars: number;
 }
+
+/** A page of copies: what is handed back is not the log itself. */
+const copied = (page: Page): Page => ({
+  ...page,
+  batches: page.batches.map((batch) => ({ ...batch })),
+});
 
 export class MemoryVault implements Vault {
   #streams = new Map<string, Held>();
@@ -46,7 +53,7 @@ export class MemoryVault implements Vault {
     if (read !== held.read) return { kind: "refused" };
     return {
       kind: "page",
-      page: pageAfter(held.batches, held.batches.length, seq, this.#limits),
+      page: copied(pageAfter(held.batches, held.batches.length, seq, this.#limits)),
     };
   }
 
@@ -59,7 +66,7 @@ export class MemoryVault implements Vault {
     if (after !== head) {
       return {
         kind: "behind",
-        page: pageAfter(held.batches, head, after, this.#limits),
+        page: copied(pageAfter(held.batches, head, after, this.#limits)),
       };
     }
     if (held.chars + body.length > this.#limits.quota) return { kind: "full" };

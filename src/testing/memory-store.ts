@@ -78,9 +78,9 @@ export class MemoryStore implements Store {
       const mine = this.#rows.get(at(each.type, each.id));
       return mine ? structuredClone(mine) : undefined;
     });
-    for (const kept of change(held)) {
-      this.#rows.set(at(kept.type, kept.id), row(kept, kept.sent));
-    }
+    // Every row is copied before any is kept: one that cannot be leaves none.
+    const changed = change(held).map((kept) => row(kept, kept.sent));
+    for (const kept of changed) this.#rows.set(at(kept.type, kept.id), kept);
     this.#stand = { key, place };
     return true;
   }

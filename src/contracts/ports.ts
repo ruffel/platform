@@ -9,6 +9,12 @@ import type { Page } from "./wire.js";
 
 // ── An entry ────────────────────────────────────────────────────────────────
 
+/**
+ * What an entry's data may hold: what JSON carries and hands back the same.
+ * A `Date` would arrive as text and a `bigint` not be sent at all.
+ */
+export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+
 /** One thing an app keeps, as it travels (specs/sync.md § The document). */
 export interface Entry {
   /** The app's name for a kind of thing. */
@@ -18,7 +24,7 @@ export interface Entry {
   /** The app's schema version for that type. */
   v: number;
   /** The app's own. An entry with none is removed. */
-  data?: Record<string, unknown>;
+  data?: { [key: string]: Json };
 }
 
 /** An entry as a device holds it: with whether its stream holds it too. */
