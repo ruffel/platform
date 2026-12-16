@@ -95,13 +95,14 @@ whole of it and pushes nothing by itself.
 
 ## The pipeline templates
 
-Two workflows here are templates that an app calls from a few lines of its
-own. Neither names an app or a Worker.
+Three workflows here are templates that an app calls from a few lines of its
+own. None names an app or a Worker.
 
-| Workflow            | What it does                                                                            |
-| ------------------- | --------------------------------------------------------------------------------------- |
-| `check.yml`         | Installs and runs the caller's `pnpm run ci`                                            |
-| `deploy-worker.yml` | Builds a Worker once, deploys it to staging, then promotes the same build to production |
+| Workflow             | What it does                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------- |
+| `check.yml`          | Installs and runs the caller's `pnpm run ci`                                            |
+| `deploy-worker.yml`  | Builds a Worker once, deploys it to staging, then promotes the same build to production |
+| `preview-worker.yml` | Uploads a pull request as a preview of the staging Worker and comments its address      |
 
 The Worker's names live in the app's Wrangler config, under `env.staging` and
 `env.production`. The Cloudflare token and account id live in the app's
@@ -109,3 +110,11 @@ GitHub environments of the same names. Each workflow's header shows the
 lines an app writes to call it.
 
 `deploy-worker.yml` does not apply database migrations yet.
+
+A preview takes none of staging's traffic and answers at its own address,
+`pr-<number>`, that stays the same across pushes. It runs on staging's
+bindings, so it uses the staging database, and it applies no migration. The
+pull request only builds it; a workflow from main uploads it with main's
+Wrangler config, so the Cloudflare token never runs beside the pull request's
+code. A preview stays up after its pull request closes. Forks and Dependabot
+get no preview.

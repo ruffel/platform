@@ -1,0 +1,194 @@
+# Template: upload a pull request as a preview version of the app's staging
+# Worker, and keep one comment on the pull request with its address.
+#
+# The preview is a version of the staging Worker that takes none of staging's
+# traffic: staging keeps serving what main deployed. It answers at the alias
+# pr-<number>, so its address stays the same across pushes. It runs with
+# staging's bindings and secrets, so it reads and writes the staging
+# database, and it never applies a migration. A pull request that changes the database's
+# tables is not safe to preview until its migration is applied to staging.
+# A preview stays up after its pull request closes; the next pull request of
+# that number replaces it.
+#
+# It runs in two halves, so the Cloudflare token never meets the pull
+# request's code or workflows. On the pull request, the `bundle` job builds
+# the Worker with no secrets and keeps the build as an artifact. Once that
+# run passes, a workflow from main takes the build and uploads it with main's
+# Wrangler config, so a pull request cannot change which Worker or database
+# its preview gets. A change to the Wrangler config itself reaches previews
+# once it is on main. The staging environment can stay limited to main.
+#
+# Pull requests from forks and from Dependabot's branches get no preview.
+#
+# An app calls it twice, and both calls grant what the upload job asks for,
+# which GitHub checks even where that job is skipped. The build job still
+# runs with `contents: read` alone. From the workflow that runs on its pull
+# requests, here named `ci`:
+#
+#   jobs:
+#     preview:
+#       uses: ruffel/platform/.github/workflows/preview-worker.yml@<release tag or commit>
+#       permissions:
+#         contents: read
+#         actions: read
+#         pull-requests: write
+#
+# And from a workflow of its own that runs when that one finishes:
+#
+#   on:
+#     workflow_run:
+#       workflows: [ci]
+#       types: [completed]
+#   permissions:
+#     contents: read
+#     actions: read
+#     pull-requests: write
+#   jobs:
+#     preview:
+#       uses: ruffel/platform/.github/workflows/preview-worker.yml@<release tag or commit>
+#       secrets:
+#         CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+#         CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+#
+# The secrets are passed by name and are empty at that point; the upload job
+# takes the value from the staging environment. Preview URLs must be on for
+# the staging Worker.
+name: preview-worker
+
+on:
+  workflow_call:
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: false
+      CLOUDFLARE_ACCOUNT_ID:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && !startsWith(github.head_ref, 'dependabot/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the Worker
+        run: pnpm exec wrangler deploy --dry-run --outdir "$RUNNER_TEMP/bundle" --env=""
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-bundle
+          path: ${{ runner.temp }}/bundle
+          if-no-files-found: error
+          retention-days: 3
+
+  upload:
+    # The pull request's number and commit come from GitHub's record of the
+    # run, not from the build, which the pull request controls.
+    if: >-
+      github.event_name == 'workflow_run'
+      && github.event.workflow_run.event == 'pull_request'
+      && github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+      && !startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+      && github.event.workflow_run.pull_requests[0].number
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    # For the token and account id only: a preview is not a deployment of
+    # staging, so it records none.
+    environment:
+      name: staging
+      deployment: false
+    concurrency:
+      group: preview-${{ github.event.workflow_run.pull_requests[0].number }}
+      cancel-in-progress: true
+    steps:
+      # main, not the pull request: its Wrangler config and its tools.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: preview-bundle
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          # Outside the checkout, and the config named below, so a Wrangler
+          # config planted in the build is never read.
+          path: ${{ runner.temp }}/preview
+      - name: Upload a preview version
+        id: upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.json
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          HEAD: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          # Runs finish out of order: an older push's build never replaces a
+          # newer one.
+          current=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq .head.sha)
+          if [ "$current" != "$HEAD" ]; then
+            echo "the pull request has moved on to $current; not uploading $HEAD"
+            exit 0
+          fi
+          mapfile -t config < <(find . -maxdepth 1 -name 'wrangler.json' -o -maxdepth 1 -name 'wrangler.jsonc' -o -maxdepth 1 -name 'wrangler.toml')
+          if [ "${#config[@]}" -ne 1 ]; then
+            echo "expected one Wrangler config on main, found ${#config[@]}" >&2
+            exit 1
+          fi
+          mapfile -t entry < <(find "$RUNNER_TEMP/preview" -maxdepth 1 -name '*.js')
+          if [ "${#entry[@]}" -ne 1 ]; then
+            echo "expected one built file, found ${#entry[@]}" >&2
+            exit 1
+          fi
+          pnpm exec wrangler versions upload "${entry[0]}" --config "${config[0]}" --no-bundle --env staging \
+            --preview-alias "pr-$NUMBER" --message "Preview of $HEAD"
+          url=$(jq -r 'select(.type == "version-upload") | .preview_alias_url // empty' "$WRANGLER_OUTPUT_FILE_PATH")
+          if [ -z "$url" ]; then
+            echo "Wrangler gave no preview address; are preview URLs on for the staging Worker?" >&2
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Comment the address on the pull request
+        if: steps.upload.outputs.url != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          HEAD: ${{ github.event.workflow_run.head_sha }}
+          URL: ${{ steps.upload.outputs.url }}
+        run: |
+          marker="<!-- preview-worker -->"
+          body="$marker
+          **Preview:** $URL
+
+          Built from ${HEAD:0:7}. It uses the staging database."
+          ids=$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --paginate \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id")
+          id=${ids%%$'\n'*}
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -f body="$body" > /dev/null
+          fi
