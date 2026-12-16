@@ -71,6 +71,12 @@ function device(vault: Vault, options: Partial<SyncAdapters> = {}) {
 /** Let everything already under way run to where it next waits. */
 const turn = () => new Promise<void>((done) => setTimeout(done));
 
+/** Let whatever a call started run to its end, without asking for a sync. */
+async function idle(sync: { state: { busy: boolean } }): Promise<void> {
+  await turn();
+  while (sync.state.busy) await turn();
+}
+
 /** A vault that does as it is told, apart from what is given here. */
 function but(vault: Vault, apart: Partial<Vault>): Vault {
   return {
@@ -455,6 +461,38 @@ describe("what goes wrong on the way", () => {
     expect(await phone.store.list("set")).toEqual([set("a", 105)]);
   });
 
+  it("takes no page that begins past the batch after its place", async () => {
+    const { vault, desk, phone } = await paired();
+    await desk.store.put(set("a"));
+    await desk.sync.sync();
+    await desk.store.put(set("b"));
+    await desk.sync.sync();
+    const place = (await phone.store.stand())?.place ?? 0;
+
+    // A server that hands back the log from one batch too far on.
+    const skipping = device(
+      but(vault, {
+        after: async (stream, read, seq) => {
+          const asked = await vault.after(stream, read, seq);
+          if (asked.kind !== "page") return asked;
+          return {
+            kind: "page",
+            page: { ...asked.page, batches: asked.page.batches.slice(1) },
+          };
+        },
+      }),
+    );
+    await skipping.store.turnOn(desk.sync.state.key ?? "");
+    await skipping.sync.load();
+
+    expect(skipping.sync.state.stopped).toBe("unreachable");
+    expect(await skipping.ids()).toEqual([]);
+    expect((await skipping.store.stand())?.place).toBe(0);
+    // The device the server answers honestly is untouched by any of it.
+    await phone.sync.sync();
+    expect((await phone.store.stand())?.place).toBeGreaterThan(place);
+  });
+
   it("stops at a batch a newer app wrote, and keeps its place", async () => {
     const { vault, desk, phone } = await paired();
     const stream = await opened(desk.sync.state.key);
@@ -649,16 +687,24 @@ describe("an entry this build does not know, in its own store", () => {
     expect(desk.sync.state.stopped).toBe("newer");
     expect(await batches(vault, desk.sync.state.key)).toBe(before);
 
-    await desk.store.remove("plan", "p");
-    await desk.store.put({ ...set("a"), v: 2 });
-    await desk.sync.sync();
-    expect(desk.sync.state.stopped).toBe("newer");
-    expect(await batches(vault, desk.sync.state.key)).toBe(before);
-
     // And the other device was never stopped by it.
     await phone.sync.sync();
     expect(phone.sync.state.stopped).toBeNull();
   });
+});
+
+describe("an entry at a version this build does not know, in its own store", () => {
+  // One later than it knows, and two that are no version at all.
+  for (const v of [2, 0, 0.5]) {
+    it(`is not sent at version ${v}`, async () => {
+      const { vault, desk } = await paired();
+      const before = await batches(vault, desk.sync.state.key);
+      await desk.store.put({ ...set("a"), v });
+      await desk.sync.sync();
+      expect(desk.sync.state.stopped).toBe("newer");
+      expect(await batches(vault, desk.sync.state.key)).toBe(before);
+    });
+  }
 });
 
 describe("another tab changes the key while a sync runs", () => {
@@ -870,14 +916,12 @@ describe("when a device syncs", () => {
 
     phone.wait(VISIBLE_MS - 1);
     phone.sync.visible();
-    await turn();
-    expect(phone.sync.state.busy).toBe(false);
+    await idle(phone.sync);
+    expect(await phone.ids()).toEqual([]);
 
     phone.wait(2);
     phone.sync.visible();
-    await turn();
-    expect(phone.sync.state.busy).toBe(true);
-    await phone.sync.sync();
+    await idle(phone.sync);
     expect(await phone.ids()).toEqual(["a"]);
   });
 
@@ -996,9 +1040,7 @@ describe("when a device syncs", () => {
     offline = false;
     desk.wait(1_000);
     desk.sync.visible();
-    await turn();
-    expect(desk.sync.state.busy).toBe(true);
-    await desk.sync.sync();
+    await idle(desk.sync);
     expect(desk.sync.state).toMatchObject({ stopped: null, unsent: 0 });
   });
 
@@ -1014,8 +1056,7 @@ describe("when a device syncs", () => {
 
     // Nothing but the tab coming back: no write here, and no sync asked for.
     late.sync.visible();
-    await turn();
-    while (late.sync.state.busy) await turn();
+    await idle(late.sync);
 
     expect(late.sync.state.on).toBe(true);
     expect(await late.ids()).toEqual(["a"]);

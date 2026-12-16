@@ -6,17 +6,18 @@
  * and it is the only part of the library the server may import.
  */
 
-export type {
-  Added,
-  Asked,
-  Entry,
-  Json,
-  Made,
-  Removed,
-  Row,
-  Stand,
-  Store,
-  Vault,
+export {
+  type Added,
+  type Asked,
+  type Entry,
+  isJson,
+  type Json,
+  type Made,
+  type Removed,
+  type Row,
+  type Stand,
+  type Store,
+  type Vault,
 } from "./ports.js";
 export {
   HEALTH_ROUTE,

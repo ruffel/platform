@@ -4,7 +4,13 @@
  * IndexedDB store is held to the same contract (`store.contract.ts`).
  */
 
-import type { Entry, Row, Stand, Store } from "../contracts/index.js";
+import {
+  type Entry,
+  isJson,
+  type Row,
+  type Stand,
+  type Store,
+} from "../contracts/index.js";
 
 const at = (type: string, id: string): string => `${type}\u0000${id}`;
 
@@ -31,6 +37,9 @@ export class MemoryStore implements Store {
   }
 
   async put(kept: Entry): Promise<void> {
+    if (kept.data !== undefined && !isJson(kept.data)) {
+      throw new TypeError("An entry's data must be what JSON carries.");
+    }
     this.#rows.set(at(kept.type, kept.id), row(kept, false));
   }
 

@@ -15,6 +15,23 @@ import type { Page } from "./wire.js";
  */
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
+/**
+ * Whether a value is one JSON hands back as it was given. A number that is
+ * not finite is not: it would be sent as `null` and still held as itself.
+ */
+export function isJson(value: unknown): value is Json {
+  if (value === null || typeof value === "string" || typeof value === "boolean") {
+    return true;
+  }
+  if (typeof value === "number") return Number.isFinite(value);
+  if (Array.isArray(value)) return value.every(isJson);
+  if (typeof value !== "object") return false;
+  const made = Object.getPrototypeOf(value);
+  return (
+    (made === Object.prototype || made === null) && Object.values(value).every(isJson)
+  );
+}
+
 /** One thing an app keeps, as it travels (specs/sync.md § The document). */
 export interface Entry {
   /** The app's name for a kind of thing. */
@@ -112,7 +129,11 @@ export interface Stand {
 export interface Store {
   /** Every entry of a type that is held and not removed. */
   list(type: string): Promise<Entry[]>;
-  /** Keep an entry, in place of any held under its type and id. It is unsent. */
+  /**
+   * Keep an entry, in place of any held under its type and id. It is unsent.
+   * Data that JSON would not hand back as it was given is refused, with a
+   * `TypeError`, and nothing is kept: see {@link isJson}.
+   */
   put(entry: Entry): Promise<void>;
   /** Remove an entry. What is kept is that it was removed, unsent. Nothing where none is held. */
   remove(type: string, id: string): Promise<void>;

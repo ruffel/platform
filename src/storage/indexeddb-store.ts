@@ -8,7 +8,13 @@
  * the event loop commits itself.
  */
 
-import type { Entry, Row, Stand, Store } from "../contracts/index.js";
+import {
+  type Entry,
+  isJson,
+  type Row,
+  type Stand,
+  type Store,
+} from "../contracts/index.js";
 
 const ROWS = "rows";
 const STAND = "stand";
@@ -150,7 +156,10 @@ export function indexedDbStore(name: string, factory: IDBFactory): Store {
       });
     },
 
-    put(given) {
+    async put(given) {
+      if (given.data !== undefined && !isJson(given.data)) {
+        throw new TypeError("An entry's data must be what JSON carries.");
+      }
       return within("readwrite", async (rows) => {
         rows.put(kept(given, false));
       });

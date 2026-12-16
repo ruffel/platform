@@ -63,6 +63,31 @@ export function describeStoreContract(
       expect(await store.list("set")).toEqual([entry]);
     });
 
+    it("refuses data that JSON would not hand back as it was given", async () => {
+      const store = await make();
+      await store.put(set("a", 100));
+      const data = (value: unknown) =>
+        ({ kg: value }) as unknown as NonNullable<Entry["data"]>;
+      for (const value of [
+        Number.NaN,
+        Number.POSITIVE_INFINITY,
+        new Date(0),
+        undefined,
+        10n,
+        [1, Number.NaN],
+        { deep: Number.NaN },
+      ]) {
+        await expect(
+          store.put({ type: "set", id: "a", v: 1, data: data(value) }),
+        ).rejects.toThrow(TypeError);
+      }
+      // What was held is held still, and what JSON carries is kept.
+      expect(await store.list("set")).toEqual([set("a", 100)]);
+      const fine = { kg: 0, note: null, tags: ["a", { b: [true, -1.5] }] };
+      await store.put({ type: "set", id: "b", v: 1, data: fine });
+      expect(byId(await store.list("set"))[1]?.data).toEqual(fine);
+    });
+
     it("removes an entry, and keeps that it was removed to say so", async () => {
       const store = await make();
       await store.put(set("a", 100));

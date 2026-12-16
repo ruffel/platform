@@ -53,11 +53,16 @@ export function firstPiece(owed: readonly Entry[], limit = PIECE): Piece | null 
   return { text: JSON.stringify({ format: FORMAT, entries }), entries };
 }
 
-/** Whether this build knows every one of some entries: its type, at its version or an earlier. */
+/**
+ * Whether this build knows every one of some entries: its type, at a whole
+ * version from one up to the one it knows.
+ */
 export function knows(types: Types, entries: readonly Entry[]): boolean {
   return entries.every((entry) => {
     const known = Object.hasOwn(types, entry.type) ? types[entry.type] : undefined;
-    return known !== undefined && entry.v <= known;
+    return (
+      known !== undefined && Number.isInteger(entry.v) && entry.v >= 1 && entry.v <= known
+    );
   });
 }
 

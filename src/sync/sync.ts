@@ -329,6 +329,10 @@ export function createSync(adapters: SyncAdapters): Sync {
         const from = place;
         for (const batch of page.batches) {
           if (batch.seq <= place) continue;
+          // The next batch is the one after this device's place. A page
+          // that begins further on would have it pass over what lies
+          // between, for good.
+          if (batch.seq !== place + 1) return "unreachable";
           const opened = await stream.open(batch.body);
           if (opened.kind === "newer") return "newer";
           if (opened.kind !== "opened") return "unreadable";
