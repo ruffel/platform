@@ -95,17 +95,19 @@ whole of it and pushes nothing by itself.
 
 ## The pipeline templates
 
-Two workflows here are templates that an app calls from a few lines of its
-own. Neither names an app or a Worker.
+Three workflows here are templates that an app calls from a few lines of its
+own. None names an app or a Worker.
 
 | Workflow            | What it does                                                                            |
 | ------------------- | --------------------------------------------------------------------------------------- |
 | `check.yml`         | Installs and runs the caller's `pnpm run ci`                                            |
 | `deploy-worker.yml` | Builds a Worker once, deploys it to staging, then promotes the same build to production |
+| `review.yml`        | Has Claude review a pull request once, when it is marked ready for review               |
 
 The Worker's names live in the app's Wrangler config, under `env.staging` and
 `env.production`. The Cloudflare token and account id live in the app's
-GitHub environments of the same names. Each workflow's header shows the
-lines an app writes to call it.
+GitHub environments of the same names. The review signs in with a token
+from `claude setup-token`, kept as the `CLAUDE_CODE_OAUTH_TOKEN` secret.
+Each workflow's header shows the lines an app writes to call it.
 
 `deploy-worker.yml` does not apply database migrations yet.
