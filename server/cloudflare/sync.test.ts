@@ -17,6 +17,7 @@ import { indexedDbStore } from "../../src/storage/index.js";
 import { createSync, fetchVault } from "../../src/sync/index.js";
 import { describeVaultContract } from "../../src/testing/vault.contract.js";
 import { respond } from "../rules/http.js";
+import type { StreamDb } from "../rules/streams.js";
 import { type D1Database, d1 } from "./d1.js";
 import { answerSync, type RateLimiter } from "./sync.js";
 
@@ -58,7 +59,11 @@ async function empty(): Promise<D1Database> {
 
 /** An empty database, reached as a device reaches one. */
 async function emptied(limits?: Partial<Limits>): Promise<Vault> {
-  const db = d1(await empty());
+  return through(d1(await empty()), limits);
+}
+
+/** A database, reached as a device reaches one. */
+function through(db: StreamDb, limits?: Partial<Limits>): Vault {
   let clock = 1_000;
   return fetchVault(async (url, init) => {
     const answered = await respond(new Request(String(url), init), db, {
@@ -76,8 +81,8 @@ describe("the server over D1", () => {
     const vault = await emptied();
     await vault.make("stream", "write", "read");
     const [one, other] = await Promise.all([
-      vault.add("stream", "write", 0, "one device's"),
-      vault.add("stream", "write", 0, "the other's"),
+      vault.add("stream", "write", 0, "one-devices"),
+      vault.add("stream", "write", 0, "the-others"),
     ]);
     expect([one.kind, other.kind].sort()).toEqual(["added", "behind"]);
     const asked = await vault.after("stream", "read", 0);
@@ -87,10 +92,12 @@ describe("the server over D1", () => {
   it("adds nothing once the head has moved, whatever the rules read before", async () => {
     await emptied();
     const db = d1(proxy.env.DB);
-    await db.make("stream", "r", "w", 1);
-    expect(await db.add("stream", 0, 2, "first", 100)).toBe(true);
-    expect(await db.add("stream", 0, 3, "late", 100)).toBe(false);
-    expect(await db.after("stream", 0, 10)).toEqual([{ seq: 1, at: 2, body: "first" }]);
+    await db.make("stream", "r", "w", 1, 10);
+    expect(await db.add("stream", 0, 2, "first", 100, 100)).toBe(true);
+    expect(await db.add("stream", 0, 3, "late", 100, 100)).toBe(false);
+    expect(await db.after("stream", 0, 10, 100)).toEqual([
+      { seq: 1, at: 2, body: "first" },
+    ]);
   });
 
   it("keeps the count the quota is held to, and adds nothing past it", async () => {
@@ -100,9 +107,68 @@ describe("the server over D1", () => {
     await vault.add("stream", "write", 1, "678");
     const db = d1(proxy.env.DB);
     expect(await db.stream("stream")).toMatchObject({ head: 2, chars: 8 });
-    expect(await db.add("stream", 2, 9, "123", 10)).toBe(false);
+    expect(await db.add("stream", 2, 9, "123", 10, 100)).toBe(false);
     expect(await db.stream("stream")).toMatchObject({ head: 2, chars: 8 });
-    expect(await db.held()).toEqual({ streams: 1, chars: 8 });
+  });
+
+  it("gives the last place to one of two streams made at once", async () => {
+    await emptied();
+    const db = d1(proxy.env.DB);
+    await db.make("first", "r", "w", 1, 2);
+    const made = await Promise.all([
+      db.make("one", "r", "w", 2, 2),
+      db.make("other", "r", "w", 2, 2),
+    ]);
+    expect(made.sort()).toEqual([false, true]);
+    // And says which of the two it was, through the rules.
+    const vault = await through(db, { streams: 2 });
+    expect(await vault.make("third", "write", "read")).toBe("full");
+    expect(await vault.make("first", "write", "read")).toBe("exists");
+  });
+
+  it("gives the last of the room to one of two streams adding at once", async () => {
+    const vault = await emptied({ stored: 10 });
+    const db = d1(proxy.env.DB);
+    await vault.make("one", "write", "read");
+    await vault.make("other", "write", "read");
+    await db.add("one", 0, 2, "12345678", 100, 10);
+    const added = await Promise.all([
+      db.add("one", 1, 3, "ab", 100, 10),
+      db.add("other", 0, 3, "cd", 100, 10),
+    ]);
+    expect(added.sort()).toEqual([false, true]);
+    const kept = await proxy.env.DB.prepare(
+      "SELECT SUM(bytes) AS kept FROM stream",
+    ).first();
+    expect(kept).toEqual({ kept: 10 });
+    // Whoever asks next is told the server is full, not that it is behind.
+    expect(
+      await vault.add("one", "write", (await db.stream("one"))?.head ?? 0, "ef"),
+    ).toEqual({ kind: "full" });
+    expect(
+      await vault.add("other", "write", (await db.stream("other"))?.head ?? 0, "gh"),
+    ).toEqual({ kind: "full" });
+  });
+
+  it("reads no more of a long log than a page and the batch after it", async () => {
+    await emptied();
+    const db = d1(proxy.env.DB);
+    await db.make("stream", "r", "w", 1, 10);
+    for (let at = 0; at < 8; at += 1) {
+      await db.add("stream", at, at, "x".repeat(10), 1_000, 1_000);
+    }
+    // Of eight batches of ten, a page of 25 takes two; the third says there is more.
+    expect((await db.after("stream", 0, 51, 25)).map((batch) => batch.seq)).toEqual([
+      1, 2, 3,
+    ]);
+    // No more than it is asked for, whatever they hold.
+    expect((await db.after("stream", 0, 2, 1_000)).map((batch) => batch.seq)).toEqual([
+      1, 2,
+    ]);
+    // And two where the first alone is past a page.
+    expect((await db.after("stream", 6, 51, 5)).map((batch) => batch.seq)).toEqual([
+      7, 8,
+    ]);
   });
 });
 

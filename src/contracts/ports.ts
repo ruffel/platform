@@ -119,8 +119,19 @@ export interface Store {
    * stream, and means nothing of another.
    */
   turnOn(key: string): Promise<void>;
-  /** Forget the key and the place. The entries are untouched. */
-  turnOff(): Promise<void>;
+  /**
+   * Begin again under the key the device has: every row unsent and the
+   * place at nothing, as when the stream turns out not to be the one this
+   * device knew. Under a key that is no longer the device's, nothing is
+   * done, and it answers false.
+   */
+  restart(key: string): Promise<boolean>;
+  /**
+   * Forget the key and the place. The entries are untouched. Only the key
+   * named is forgotten: where another tab has put another in its place,
+   * nothing is done, and it answers false.
+   */
+  turnOff(key: string): Promise<boolean>;
   /** Every row not yet sent, removed ones among them. */
   owed(): Promise<Row[]>;
   /**

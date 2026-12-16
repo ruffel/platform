@@ -3,14 +3,25 @@
  * hands in (specs/sync.md § The server).
  *
  * Every failure to hear the server itself is `unreachable`, whatever it
- * was: no connection, an answer from something else, or a body that is not
- * what the status promised. None of them says anything about the stream, so
+ * was: no connection, no answer in time, an answer from something else, or
+ * a body that is not what the status promised. None of them says anything about the stream, so
  * none of them changes what the device believes of it.
  */
 
 import { isPage, SPEAKS, SYNC_ROUTE, type Vault } from "../contracts/index.js";
 
-export function fetchVault(ask: typeof fetch, route: string = SYNC_ROUTE): Vault {
+/**
+ * How long a request and the reading of its answer may take. Past it the
+ * server is out of reach: a connection that stalls must not leave a sync
+ * under way, and holding the lock, for as long as it cares to.
+ */
+export const DEADLINE_MS = 60_000;
+
+export function fetchVault(
+  ask: typeof fetch,
+  route: string = SYNC_ROUTE,
+  deadline: number = DEADLINE_MS,
+): Vault {
   const at = (stream: string) => `${route}/${encodeURIComponent(stream)}`;
   const as = (token: string) => ({ Authorization: `Bearer ${token}` });
   const json = { "Content-Type": "application/json" };
@@ -20,14 +31,22 @@ export function fetchVault(ask: typeof fetch, route: string = SYNC_ROUTE): Vault
     url: string,
     init: RequestInit,
   ): Promise<{ status: number; body: unknown } | null> {
-    try {
-      const response = await ask(url, { ...init, cache: "no-store" });
-      if (!response.headers.has(SPEAKS)) return null;
-      const text = await response.text();
-      return { status: response.status, body: text === "" ? null : JSON.parse(text) };
-    } catch {
-      return null;
-    }
+    // The signal ends the request; the race ends the wait, whatever was asked with.
+    const signal = AbortSignal.timeout(deadline);
+    const late = new Promise<null>((resolve) => {
+      signal.addEventListener("abort", () => resolve(null), { once: true });
+    });
+    const answer = (async () => {
+      try {
+        const response = await ask(url, { ...init, cache: "no-store", signal });
+        if (!response.headers.has(SPEAKS)) return null;
+        const text = await response.text();
+        return { status: response.status, body: text === "" ? null : JSON.parse(text) };
+      } catch {
+        return null;
+      }
+    })();
+    return Promise.race([answer, late]);
   }
 
   return {

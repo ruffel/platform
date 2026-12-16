@@ -37,15 +37,31 @@ export interface StreamRow {
  */
 export interface StreamDb {
   stream(id: string): Promise<StreamRow | null>;
-  /** Make a stream where none stands. False where one does, which is left as it was. */
-  make(id: string, readHash: string, writeHash: string, at: number): Promise<boolean>;
-  /** The batches after a place, in order, no more than `limit` of them. */
-  after(id: string, seq: number, limit: number): Promise<Sealed[]>;
+  /**
+   * Make a stream, only where none stands at the id and the database holds
+   * fewer than `most`. False where it was not made, with nothing changed:
+   * two made at once cannot both take the last place.
+   */
+  make(
+    id: string,
+    readHash: string,
+    writeHash: string,
+    at: number,
+    most: number,
+  ): Promise<boolean>;
+  /**
+   * The batches after a place, in order and from the first: no more than
+   * `limit` of them, and none once those before it hold more than `chars`,
+   * save that the first two always come. So a page and the one batch that
+   * says there is more are read, and never the rest of a long log.
+   */
+  after(id: string, seq: number, limit: number, chars: number): Promise<Sealed[]>;
   /**
    * Add a batch as the one after `head`, and move the head and the count,
-   * only while the stream's head is still `head` and the batch fits under
-   * `quota`. False where it was not added, with nothing changed: two devices
-   * sending at once cannot take one number.
+   * only while the stream's head is still `head`, the batch fits under the
+   * stream's `quota`, and every stream together stays under `stored`. False
+   * where it was not added, with nothing changed: two devices sending at
+   * once cannot take one number, nor two streams the last of the room.
    */
   add(
     id: string,
@@ -53,11 +69,10 @@ export interface StreamDb {
     at: number,
     body: string,
     quota: number,
+    stored: number,
   ): Promise<boolean>;
   /** Remove a stream and its log. False where none stood. */
   remove(id: string): Promise<boolean>;
-  /** How many streams the database holds, and the characters kept across them all. */
-  held(): Promise<{ streams: number; chars: number }>;
 }
 
 /** A request, read: what the rules decide on. */
@@ -102,6 +117,9 @@ const isPlace = (value: unknown): value is number =>
  */
 const NAMED = /^[A-Za-z0-9_-]{1,96}$/;
 
+/** A sealed batch, as the library sends one: base64url text and nothing else. */
+const SEALED = /^[A-Za-z0-9_-]+$/;
+
 /** Answer one request by the log's rules. */
 export async function answer(
   db: StreamDb,
@@ -122,14 +140,16 @@ export async function answer(
       return { status: 400 };
     }
     if (await db.stream(ask.stream)) return { status: 409 };
-    if ((await db.held()).streams >= limits.streams) return { status: 507 };
     const made = await db.make(
       ask.stream,
       await sha256(read),
       await sha256(ask.bearer),
       options.now(),
+      limits.streams,
     );
-    return { status: made ? 201 : 409 };
+    if (made) return { status: 201 };
+    // Not made: one was made at the id meanwhile, or there is no room.
+    return { status: (await db.stream(ask.stream)) ? 409 : 507 };
   }
 
   if (ask.method !== "GET" && ask.method !== "POST" && ask.method !== "DELETE") {
@@ -148,7 +168,7 @@ export async function answer(
   /** A page after a place: one batch more than a page is asked for, to know there is more. */
   const page = async (after: number, head: number) =>
     pageAfter(
-      await db.after(ask.stream, after, limits.pageBatches + 1),
+      await db.after(ask.stream, after, limits.pageBatches + 1, limits.pageChars),
       head,
       after,
       limits,
@@ -164,11 +184,13 @@ export async function answer(
   }
 
   const sent = ask.body as { after?: unknown; body?: unknown } | null;
+  // A sealed batch is base64url text, so a character of it is a byte kept,
+  // and the limits count what the database holds.
   if (
     !sent ||
     !isPlace(sent.after) ||
     typeof sent.body !== "string" ||
-    sent.body === ""
+    !SEALED.test(sent.body)
   ) {
     return { status: 400 };
   }
@@ -178,10 +200,6 @@ export async function answer(
     return { status: 409, body: await page(sent.after, row.head) };
   }
   if (row.chars + sent.body.length > limits.quota) return { status: 413 };
-  // The database's whole share, which every stream draws on.
-  if ((await db.held()).chars + sent.body.length > limits.stored) {
-    return { status: 507 };
-  }
 
   const added = await db.add(
     ask.stream,
@@ -189,11 +207,18 @@ export async function answer(
     options.now(),
     sent.body,
     limits.quota,
+    limits.stored,
   );
   if (added) return { status: 200, body: { seq: row.head + 1 } };
+  // Not added. Why is read from the stream as it stands now.
+  const now = await db.stream(ask.stream);
+  if (!now) return { status: 404 };
   // Another device's batch landed between the read and the write. The head
   // has moved, so this one is behind after all.
-  const moved = await db.stream(ask.stream);
-  if (!moved) return { status: 404 };
-  return { status: 409, body: await page(sent.after, moved.head) };
+  if (now.head !== row.head) {
+    return { status: 409, body: await page(sent.after, now.head) };
+  }
+  if (now.chars + sent.body.length > limits.quota) return { status: 413 };
+  // The database's whole share, which every stream draws on, is used up.
+  return { status: 507 };
 }

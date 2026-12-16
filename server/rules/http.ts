@@ -33,6 +33,26 @@ export function written(result: Answer, more?: Record<string, string>): Response
   });
 }
 
+/** A request's body as text, or nothing once it runs past `most` bytes. */
+async function bodyText(request: Request, most: number): Promise<string | null> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let read = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    read += value.byteLength;
+    if (read > most) {
+      await reader.cancel();
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
 export interface RespondOptions {
   limits?: Partial<Limits>;
   now?: () => number;
@@ -72,8 +92,11 @@ export async function respond(
     if (Number.isFinite(length) && length > limits.body + 1024) {
       return written({ status: 413 });
     }
+    // And held to it as it is read: a body need not say its length first.
+    const text = await bodyText(request, limits.body + 1024);
+    if (text === null) return written({ status: 413 });
     try {
-      body = await request.json();
+      body = JSON.parse(text);
     } catch {
       // Not JSON: the rules refuse a body that is nothing.
     }

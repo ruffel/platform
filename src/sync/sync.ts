@@ -12,7 +12,13 @@
  * memory and a vault in memory, with several devices over one vault.
  */
 
-import { LIMITS, type Page, type Store, type Vault } from "../contracts/index.js";
+import {
+  LIMITS,
+  type Page,
+  type Stand,
+  type Store,
+  type Vault,
+} from "../contracts/index.js";
 import { keyString, newKey, openStream, readKey } from "../identity/index.js";
 import { firstPiece, PIECE, readDocument, type Types } from "./document.js";
 import { file, markSent } from "./merge.js";
@@ -49,8 +55,7 @@ export interface SyncAdapters {
   after: (ms: number, work: () => void) => () => void;
   /**
    * One sync at a time on a device, however many tabs are open: runs the
-   * work if no other tab is at it, and does nothing if one is. Where
-   * absent, the work is simply run.
+   * work once no other tab is at it. Where absent, the work is simply run.
    */
   lock?: (work: () => Promise<void>) => Promise<void>;
   /** The random source a key and a nonce are made from; the platform's where absent. */
@@ -77,8 +82,9 @@ export interface SyncState {
   /** What stopped the last sync; none where nothing did. */
   readonly stopped: Stopped | null;
   /**
-   * That sync was turned off here because the synced copy was deleted, from
-   * this device or another; said until sync is turned on again.
+   * That sync was turned off here because a sync found the synced copy
+   * deleted, by another device or another tab; said until sync is turned on
+   * again. Deleting it from this tab says so in what `deleteCopy` answers.
    */
   readonly gone: boolean;
   /** How many entries this device has yet to send. */
@@ -129,17 +135,16 @@ export const BUSY_WAITS = 5;
 
 /**
  * One sync at a time across a browser's tabs, by the Web Locks API handed
- * in: the work is run if no tab holds the lock, and not run if one does,
- * since that tab is doing it.
+ * in: the work waits for whichever tab holds the lock, then runs. It is not
+ * left to that tab, which may have read what is owed before this tab kept
+ * its entry. A sync with nothing to do is one request.
  */
 export function webLock(
   locks: Pick<LockManager, "request">,
   name: string,
 ): NonNullable<SyncAdapters["lock"]> {
   return async (work) => {
-    await locks.request(name, { ifAvailable: true }, async (held) => {
-      if (held) await work();
-    });
+    await locks.request(name, work);
   };
 }
 
@@ -172,6 +177,7 @@ export function createSync(adapters: SyncAdapters): Sync {
   /** When a sync last ran to its end, whatever it came to. */
   let tried = Number.NEGATIVE_INFINITY;
   let settle: (() => void) | null = null;
+  let disposed = false;
   /** The sync under way, and whether another was asked for while it ran. */
   let syncing: Promise<void> | null = null;
   let again = false;
@@ -206,6 +212,16 @@ export function createSync(adapters: SyncAdapters): Sync {
   async function cycle(): Promise<Stopped | "gone" | null> {
     const stand = await store.stand();
     if (!stand) return null;
+    const came = await rounds(stand);
+    if (came !== "gone") return came;
+    // The synced copy was deleted, from this device or another. Sync is off
+    // here from now, and the entries stay. Only this stream's key is
+    // forgotten: another tab may have joined another stream meanwhile, and
+    // that one is not gone.
+    return (await store.turnOff(stand.key)) ? "gone" : null;
+  }
+
+  async function rounds(stand: Stand): Promise<Stopped | "gone" | null> {
     const key = await readKey(stand.key);
     // The store holds only a key that read once, so this is a store changed
     // by something else: the key it holds opens nothing.
@@ -238,6 +254,10 @@ export function createSync(adapters: SyncAdapters): Sync {
     try {
       for (;;) {
         const owed = full ? null : firstPiece(await store.owed(), limit);
+        // The key is read after what is owed, every round. Another tab may
+        // have turned sync off, or joined another stream, while this one
+        // waited: what the store holds is then not this stream's to be sent.
+        if ((await store.stand())?.key !== stand.key) return null;
         let page: Page;
         if (owed && !more) {
           const body = await stream.seal(owed.text);
@@ -288,7 +308,8 @@ export function createSync(adapters: SyncAdapters): Sync {
         if (page.head < place) {
           // The log is shorter than this device's place in it: not the log
           // it knew. Everything is unsent to a stream that holds none of it.
-          await store.turnOn(stand.key);
+          // Only under this key still: see above.
+          if (!(await store.restart(stand.key))) return null;
           place = 0;
           level = false;
           more = false;
@@ -337,9 +358,6 @@ export function createSync(adapters: SyncAdapters): Sync {
         came = "unreachable";
       }
       if (came === "gone") {
-        // The synced copy was deleted, from this device or another. Sync is
-        // off here from now, and the entries stay.
-        await store.turnOff();
         set({ gone: true, stopped: null });
       } else {
         set({ stopped: came });
@@ -431,7 +449,8 @@ export function createSync(adapters: SyncAdapters): Sync {
 
     async turnOff() {
       settled();
-      await store.turnOff();
+      const stand = await store.stand();
+      if (stand) await store.turnOff(stand.key);
       await refresh();
     },
 
@@ -445,8 +464,9 @@ export function createSync(adapters: SyncAdapters): Sync {
         if (came === "refused" || came === "unreachable") return came;
       }
       // Removed, or gone already: either way there is no synced copy now.
+      // Its key is forgotten, and no other that a tab put in its place.
       settled();
-      await store.turnOff();
+      await store.turnOff(stand.key);
       await refresh();
       return "deleted";
     },
@@ -454,20 +474,27 @@ export function createSync(adapters: SyncAdapters): Sync {
     sync,
 
     nudge() {
-      void refresh();
-      if (!state.on) return;
-      settled();
-      settle = after(SETTLE_MS, () => {
-        settle = null;
-        void sync();
+      // Whether sync is on is read first: another tab may have turned it
+      // on since this one last looked.
+      void refresh().then(() => {
+        if (!state.on || disposed) return;
+        settled();
+        settle = after(SETTLE_MS, () => {
+          settle = null;
+          void sync();
+        });
       });
     },
 
     visible() {
-      if (state.on && now() - tried > VISIBLE_MS) void sync();
+      if (!state.on) return;
+      // A sync the server did not answer is tried again at once: the
+      // connection coming back is what this was told of.
+      if (state.stopped === "unreachable" || now() - tried > VISIBLE_MS) void sync();
     },
 
     dispose() {
+      disposed = true;
       settled();
       listeners.clear();
     },

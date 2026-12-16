@@ -89,9 +89,46 @@ export function describeStoreContract(
       const store = await make();
       await store.put(set("a", 100));
       await store.turnOn("a key");
-      await store.turnOff();
+      expect(await store.turnOff("a key")).toBe(true);
       expect(await store.stand()).toBeNull();
       expect(await store.list("set")).toEqual([set("a", 100)]);
+    });
+
+    it("forgets only the key it is told to, not one put in its place", async () => {
+      const store = await make();
+      await store.turnOn("one key");
+      await store.turnOn("another key");
+      expect(await store.turnOff("one key")).toBe(false);
+      expect(await store.stand()).toEqual({ key: "another key", place: 0 });
+      expect(await store.turnOff("another key")).toBe(true);
+      expect(await store.turnOff("another key")).toBe(false);
+    });
+
+    it("begins again under the same key, with everything unsent", async () => {
+      const store = await make();
+      await store.put(set("a", 100));
+      await store.turnOn("key");
+      await store.step("key", 4, [set("a", 100)], (held) =>
+        held.flatMap((row) => (row ? [{ ...row, sent: true }] : [])),
+      );
+      expect(await store.restart("key")).toBe(true);
+      expect(await store.stand()).toEqual({ key: "key", place: 0 });
+      expect(await store.owed()).toEqual([{ ...set("a", 100), sent: false }]);
+    });
+
+    it("does not begin again under a key that is no longer the device's", async () => {
+      const store = await make();
+      await store.put(set("a", 100));
+      await store.turnOn("key");
+      await store.step("key", 4, [set("a", 100)], (held) =>
+        held.flatMap((row) => (row ? [{ ...row, sent: true }] : [])),
+      );
+      expect(await store.restart("an older key")).toBe(false);
+      expect(await store.stand()).toEqual({ key: "key", place: 4 });
+      expect(await store.owed()).toEqual([]);
+      await store.turnOff("key");
+      expect(await store.restart("key")).toBe(false);
+      expect(await store.stand()).toBeNull();
     });
 
     it("begins again with everything unsent under another key", async () => {

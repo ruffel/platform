@@ -49,8 +49,16 @@ export class MemoryStore implements Store {
     this.#stand = { key, place: 0 };
   }
 
-  async turnOff(): Promise<void> {
+  async restart(key: string): Promise<boolean> {
+    if (this.#stand?.key !== key) return false;
+    await this.turnOn(key);
+    return true;
+  }
+
+  async turnOff(key: string): Promise<boolean> {
+    if (this.#stand?.key !== key) return false;
     this.#stand = null;
+    return true;
   }
 
   async owed(): Promise<Row[]> {

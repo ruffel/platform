@@ -24,18 +24,34 @@ function memoryDb(): StreamDb {
       const { readHash, writeHash, head, chars } = held;
       return { readHash, writeHash, head, chars };
     },
-    async make(id, readHash, writeHash) {
-      if (streams.has(id)) return false;
+    async make(id, readHash, writeHash, _at, most) {
+      if (streams.has(id) || streams.size >= most) return false;
       streams.set(id, { readHash, writeHash, head: 0, chars: 0, batches: [] });
       return true;
     },
-    async after(id, seq, limit) {
+    async after(id, seq, limit, chars) {
       const later = streams.get(id)?.batches.filter((batch) => batch.seq > seq) ?? [];
-      return later.slice(0, limit);
+      let before = 0;
+      const near: Sealed[] = [];
+      for (const batch of later.slice(0, limit)) {
+        if (near.length >= 2 && before > chars) break;
+        near.push(batch);
+        before += batch.body.length;
+      }
+      return near;
     },
-    async add(id, head, at, body, quota) {
+    async add(id, head, at, body, quota, stored) {
       const held = streams.get(id);
-      if (!held || held.head !== head || held.chars + body.length > quota) return false;
+      let kept = 0;
+      for (const each of streams.values()) kept += each.chars;
+      if (
+        !held ||
+        held.head !== head ||
+        held.chars + body.length > quota ||
+        kept + body.length > stored
+      ) {
+        return false;
+      }
       held.batches.push({ seq: head + 1, at, body });
       held.head += 1;
       held.chars += body.length;
@@ -43,11 +59,6 @@ function memoryDb(): StreamDb {
     },
     async remove(id) {
       return streams.delete(id);
-    },
-    async held() {
-      let chars = 0;
-      for (const each of streams.values()) chars += each.chars;
-      return { streams: streams.size, chars };
     },
   };
 }
@@ -143,7 +154,7 @@ describe("the server", () => {
     expect(await put("stream", "write", "not json")).toBe(400);
     expect(await put("not%20an%20id", "write", '{"read":"read"}')).toBe(400);
     expect(await put("x".repeat(97), "write", '{"read":"read"}')).toBe(400);
-    expect((await db.held()).streams).toBe(0);
+    expect(await db.stream("stream")).toBeNull();
     expect(await put("stream", "write", '{"read":"read"}')).toBe(201);
   });
 
@@ -168,6 +179,51 @@ describe("the server", () => {
       { limits: { body: 100 } },
     );
     expect(answered?.status).toBe(413);
+  });
+
+  it("refuses a body that runs past the limit without saying its length", async () => {
+    // Sent in pieces, with no Content-Length to refuse it by.
+    let sent = 0;
+    const pieces = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += 1;
+        controller.enqueue(new TextEncoder().encode("x".repeat(1000)));
+      },
+    });
+    const answered = await respond(
+      new Request(`${ORIGIN}/sync/v2/stream`, {
+        method: "POST",
+        body: pieces,
+        duplex: "half",
+      } as RequestInit),
+      memoryDb(),
+      { limits: { body: 4000 } },
+    );
+    expect(answered?.status).toBe(413);
+    // It stopped reading soon after the limit, not at the end of an endless body.
+    expect(sent).toBeLessThan(10);
+  });
+
+  it("keeps only base64url text, so a character kept is a byte kept", async () => {
+    const db = memoryDb();
+    const vault = through(db);
+    await vault.make("stream", "write", "read");
+    const post = async (body: string) => {
+      const answered = await respond(
+        new Request(`${ORIGIN}/sync/v2/stream`, {
+          method: "POST",
+          headers: { Authorization: "Bearer write" },
+          body: JSON.stringify({ after: 0, body }),
+        }),
+        db,
+      );
+      return answered?.status;
+    };
+    expect(await post("漢".repeat(100))).toBe(400);
+    expect(await post("with spaces")).toBe(400);
+    expect(await post("padded==")).toBe(400);
+    expect((await db.stream("stream"))?.chars).toBe(0);
+    expect(await post("AZaz09_-")).toBe(200);
   });
 
   it("refuses an id that is not a whole escape, rather than failing", async () => {

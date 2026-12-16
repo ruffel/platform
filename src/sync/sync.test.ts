@@ -10,10 +10,17 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { Entry, Limits, Vault } from "../contracts/index.js";
+import type { Entry, Limits, Store, Vault } from "../contracts/index.js";
 import { openStream, readKey } from "../identity/index.js";
 import { MemoryStore, MemoryVault } from "../testing/index.js";
-import { BUSY_MS, createSync, SETTLE_MS, type SyncAdapters, VISIBLE_MS } from "./sync.js";
+import {
+  BUSY_MS,
+  createSync,
+  SETTLE_MS,
+  type SyncAdapters,
+  VISIBLE_MS,
+  webLock,
+} from "./sync.js";
 
 const STREAM = "log";
 const TYPES = { set: 1 };
@@ -60,6 +67,9 @@ function device(vault: Vault, options: Partial<SyncAdapters> = {}) {
     ids: async () => (await store.list("set")).map((entry) => entry.id).sort(),
   };
 }
+
+/** Let everything already under way run to where it next waits. */
+const turn = () => new Promise<void>((done) => setTimeout(done));
 
 /** A vault that does as it is told, apart from what is given here. */
 function but(vault: Vault, apart: Partial<Vault>): Vault {
@@ -619,12 +629,117 @@ describe("what goes wrong on the way", () => {
     await desk.store.put(set("a"));
     during = async () => {
       during = null;
-      await desk.store.turnOff();
+      await desk.store.turnOff(desk.sync.state.key ?? "");
     };
 
     await desk.sync.sync();
     expect(desk.sync.state.on).toBe(false);
     expect(await desk.store.stand()).toBeNull();
+  });
+});
+
+describe("another tab changes the key while a sync runs", () => {
+  /** Another stream's key, as another tab would join with. */
+  async function anotherKey(vault: Vault): Promise<string> {
+    const elsewhere = device(vault);
+    await elsewhere.sync.turnOn();
+    return elsewhere.sync.state.key ?? "";
+  }
+
+  it("sends nothing to the old stream after waiting to be let in", async () => {
+    const inner = new MemoryVault();
+    let busy = false;
+    let meanwhile: (() => Promise<void>) | null = null;
+    const desk = device(
+      but(inner, {
+        add: async (...args) => (busy ? { kind: "busy" } : inner.add(...args)),
+      }),
+      {
+        after: (_ms, work) => {
+          void (async () => {
+            await meanwhile?.();
+            work();
+          })();
+          return () => {};
+        },
+      },
+    );
+    await desk.sync.turnOn();
+    const first = desk.sync.state.key ?? "";
+    const second = await anotherKey(inner);
+    const before = await batches(inner, first);
+
+    await desk.store.put(set("a"));
+    busy = true;
+    meanwhile = async () => {
+      meanwhile = null;
+      busy = false;
+      // The other tab: off, on again with another key, and a new entry.
+      await desk.store.turnOff(first);
+      await desk.store.turnOn(second);
+      await desk.store.put(set("only for the second"));
+    };
+    await desk.sync.sync();
+
+    expect(await batches(inner, first)).toBe(before);
+    expect(await desk.store.stand()).toMatchObject({ key: second });
+  });
+
+  it("does not begin the old stream again over the new key", async () => {
+    const inner = new MemoryVault();
+    let meanwhile: (() => Promise<void>) | null = null;
+    const desk = device(
+      but(inner, {
+        after: async () => {
+          await meanwhile?.();
+          // A log shorter than this device's place in it.
+          return { kind: "page", page: { head: 0, batches: [], more: false } };
+        },
+      }),
+    );
+    await desk.sync.turnOn();
+    const first = desk.sync.state.key ?? "";
+    await desk.store.put(set("a"));
+    await desk.sync.sync();
+    const second = await anotherKey(inner);
+
+    meanwhile = async () => {
+      meanwhile = null;
+      await desk.store.turnOff(first);
+      await desk.store.turnOn(second);
+    };
+    await desk.sync.sync();
+
+    expect(await desk.store.stand()).toMatchObject({ key: second });
+  });
+
+  it("does not turn the new stream off because the old one is gone", async () => {
+    const inner = new MemoryVault();
+    let meanwhile: (() => Promise<void>) | null = null;
+    const desk = device(
+      but(inner, {
+        after: async (...args) => {
+          await meanwhile?.();
+          return inner.after(...args);
+        },
+      }),
+    );
+    await desk.sync.turnOn();
+    const first = desk.sync.state.key ?? "";
+    const second = await anotherKey(inner);
+    const old = await opened(first);
+
+    meanwhile = async () => {
+      meanwhile = null;
+      // The old stream is deleted elsewhere, and the other tab has moved on.
+      await inner.remove(old.id, old.write);
+      await desk.store.turnOff(first);
+      await desk.store.turnOn(second);
+    };
+    await desk.sync.sync();
+
+    expect(await desk.store.stand()).toMatchObject({ key: second });
+    expect(desk.sync.state).toMatchObject({ on: true, gone: false, key: second });
   });
 });
 
@@ -712,6 +827,7 @@ describe("when a device syncs", () => {
       await desk.store.put(set(id));
       desk.sync.nudge();
     }
+    await turn();
 
     // Each entry put the last one's timer off and set its own.
     expect(desk.timers.map((timer) => timer.off)).toEqual([true, true, false]);
@@ -766,16 +882,126 @@ describe("when a device syncs", () => {
     expect(asks).toBe(2);
   });
 
-  it("leaves the work to the tab that holds the lock", async () => {
-    const { vault, desk } = await paired();
-    const before = await batches(vault, desk.sync.state.key);
-    const other = device(vault, { lock: async () => {} });
-    await other.store.turnOn(desk.sync.state.key ?? "");
-    await other.store.put(set("a"));
+  it("waits its turn for the lock, and then sends what the other tab's sync missed", async () => {
+    // One lock for both tabs, as the browser keeps one: whoever asks waits
+    // for whoever holds it.
+    let held: Promise<unknown> = Promise.resolve();
+    const locks = {
+      request: (_name: string, work: () => Promise<void>) => {
+        const run = held.then(work);
+        held = run.catch(() => {});
+        return run;
+      },
+    } as unknown as Pick<LockManager, "request">;
 
-    await other.sync.load();
+    const vault = new MemoryVault();
+    const store = new MemoryStore();
+    // The first tab's store stops it just after it has read that nothing
+    // more is owed: the moment another tab's entry is too late for it.
+    let armed = false;
+    let reached = () => {};
+    let release = () => {};
+    const stopping: Store = {
+      list: (type) => store.list(type),
+      put: (entry) => store.put(entry),
+      remove: (type, id) => store.remove(type, id),
+      stand: () => store.stand(),
+      turnOn: (key) => store.turnOn(key),
+      restart: (key) => store.restart(key),
+      turnOff: (key) => store.turnOff(key),
+      step: (...args) => store.step(...args),
+      owed: async () => {
+        const rows = await store.owed();
+        if (armed && rows.length === 0) {
+          armed = false;
+          reached();
+          await new Promise<void>((done) => {
+            release = done;
+          });
+        }
+        return rows;
+      },
+    };
+    const tab = (over: Store) =>
+      createSync({
+        store: over,
+        vault,
+        stream: STREAM,
+        types: TYPES,
+        now: () => 0,
+        after: () => () => {},
+        lock: webLock(locks, "sync"),
+      });
+    const one = tab(stopping);
+    const other = tab(store);
+    await one.turnOn();
+    await other.load();
 
-    expect(await batches(vault, desk.sync.state.key)).toBe(before);
+    await store.put(set("a"));
+    armed = true;
+    const first = one.sync();
+    await new Promise<void>((done) => {
+      reached = done;
+    });
+    // Kept in the second tab, which asks for a sync while the first holds the lock.
+    await store.put(set("b"));
+    const second = other.sync();
+    await turn();
+    release();
+    await Promise.all([first, second]);
+
+    expect(await store.owed()).toEqual([]);
+    expect(await batches(vault, one.state.key)).toBe(2);
+  });
+
+  it("syncs at once when the connection returns after a sync found no server", async () => {
+    const inner = new MemoryVault();
+    let offline = false;
+    const desk = device(
+      but(inner, {
+        add: async (...args) => (offline ? { kind: "unreachable" } : inner.add(...args)),
+      }),
+    );
+    await desk.sync.turnOn();
+    await desk.store.put(set("a"));
+    offline = true;
+    await desk.sync.sync();
+    expect(desk.sync.state.stopped).toBe("unreachable");
+
+    // Back a moment later: far sooner than a tab coming into view would sync.
+    offline = false;
+    desk.wait(1_000);
+    desk.sync.visible();
+    expect(desk.sync.state.busy).toBe(true);
+    await desk.sync.sync();
+    expect(desk.sync.state).toMatchObject({ stopped: null, unsent: 0 });
+  });
+
+  it("settles and syncs an entry kept after another tab turned sync on", async () => {
+    const vault = new MemoryVault();
+    const desk = device(vault);
+    await desk.sync.load();
+    expect(desk.sync.state.on).toBe(false);
+    // Another tab turns sync on: this tab has not heard.
+    const other = createSync({
+      store: desk.store,
+      vault,
+      stream: STREAM,
+      types: TYPES,
+      now: () => 0,
+      after: () => () => {},
+    });
+    await other.turnOn();
+    expect(desk.sync.state.on).toBe(false);
+
+    await desk.store.put(set("a"));
+    desk.sync.nudge();
+    await turn();
+
+    expect(desk.timers.map((timer) => timer.ms)).toEqual([SETTLE_MS]);
+    desk.timers.at(-1)?.work();
+    await desk.sync.sync();
+    expect(await desk.store.owed()).toEqual([]);
   });
 
   it("tells whoever listens when its state moves, and stops when asked", async () => {

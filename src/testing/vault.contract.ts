@@ -105,19 +105,19 @@ export function describeVaultContract(
 
     it("adds nothing from a device that is behind, and says what it lacks", async () => {
       const vault = await made();
-      await vault.add(STREAM, WRITE, 0, "another device's");
+      await vault.add(STREAM, WRITE, 0, "another-devices");
 
-      const added = await vault.add(STREAM, WRITE, 0, "this device's");
+      const added = await vault.add(STREAM, WRITE, 0, "this-devices");
       expect(added.kind).toBe("behind");
       if (added.kind !== "behind") return;
       expect(added.page.head).toBe(1);
-      expect(added.page.batches.map((batch) => batch.body)).toEqual(["another device's"]);
+      expect(added.page.batches.map((batch) => batch.body)).toEqual(["another-devices"]);
       // Nothing was added: the head is where it was.
       const asked = await vault.after(STREAM, READ, 0);
       expect(asked.kind === "page" && asked.page.head).toBe(1);
 
       // Having filed what it lacked, it is added as the next.
-      expect(await vault.add(STREAM, WRITE, 1, "this device's")).toEqual({
+      expect(await vault.add(STREAM, WRITE, 1, "this-devices")).toEqual({
         kind: "added",
         seq: 2,
       });
@@ -125,7 +125,7 @@ export function describeVaultContract(
 
     it("adds nothing from a place past its head either", async () => {
       const vault = await made();
-      expect((await vault.add(STREAM, WRITE, 5, "from nowhere")).kind).toBe("behind");
+      expect((await vault.add(STREAM, WRITE, 5, "from-nowhere")).kind).toBe("behind");
       const asked = await vault.after(STREAM, READ, 0);
       expect(asked.kind === "page" && asked.page.head).toBe(0);
     });
@@ -133,15 +133,15 @@ export function describeVaultContract(
     it("keeps two streams apart", async () => {
       const vault = await made();
       expect(await vault.make("stream-b", "write-b", "read-b")).toBe("made");
-      await vault.add(STREAM, WRITE, 0, "a's");
+      await vault.add(STREAM, WRITE, 0, "of-a");
 
-      expect(await vault.add("stream-b", "write-b", 0, "b's")).toEqual({
+      expect(await vault.add("stream-b", "write-b", 0, "of-b")).toEqual({
         kind: "added",
         seq: 1,
       });
       const asked = await vault.after("stream-b", "read-b", 0);
       expect(asked.kind === "page" && asked.page.batches.map((b) => b.body)).toEqual([
-        "b's",
+        "of-b",
       ]);
     });
   });
@@ -160,14 +160,14 @@ export function describeVaultContract(
     it("reads with the read token only, and changes with the write token only", async () => {
       const vault = await made();
       // What a read-only share holds: it reads, and can neither add nor remove.
-      expect(await vault.add(STREAM, READ, 0, "from a reader")).toEqual({
+      expect(await vault.add(STREAM, READ, 0, "from-a-reader")).toEqual({
         kind: "refused",
       });
       expect(await vault.remove(STREAM, READ)).toBe("refused");
       expect((await vault.after(STREAM, READ, 0)).kind).toBe("page");
       // And the write token is not a second way to read.
       expect(await vault.after(STREAM, WRITE, 0)).toEqual({ kind: "refused" });
-      expect((await vault.add(STREAM, WRITE, 0, "from a writer")).kind).toBe("added");
+      expect((await vault.add(STREAM, WRITE, 0, "from-a-writer")).kind).toBe("added");
     });
 
     it("says a stream that was never made is gone", async () => {
@@ -215,7 +215,7 @@ export function describeVaultContract(
     it("hands back a page at a time, by how many batches", async () => {
       const vault = await made({ pageBatches: 2 });
       for (let at = 0; at < 5; at += 1)
-        await vault.add(STREAM, WRITE, at, `batch ${at + 1}`);
+        await vault.add(STREAM, WRITE, at, `batch-${at + 1}`);
 
       const bodies: string[] = [];
       let place = 0;
@@ -231,7 +231,7 @@ export function describeVaultContract(
         if (!asked.page.more) break;
       }
       expect(pages).toBe(3);
-      expect(bodies).toEqual(["batch 1", "batch 2", "batch 3", "batch 4", "batch 5"]);
+      expect(bodies).toEqual(["batch-1", "batch-2", "batch-3", "batch-4", "batch-5"]);
     });
 
     it("hands back a page at a time, by how much they hold, and always one", async () => {
@@ -249,6 +249,20 @@ export function describeVaultContract(
       expect(last.kind === "page" && last.page.more).toBe(false);
     });
 
+    it("says there is more after one larger than a page", async () => {
+      const vault = await made({ pageChars: 10 });
+      await vault.add(STREAM, WRITE, 0, "x".repeat(40));
+      await vault.add(STREAM, WRITE, 1, "123");
+      await vault.add(STREAM, WRITE, 2, "456");
+
+      const first = await vault.after(STREAM, READ, 0);
+      expect(first.kind === "page" && first.page.batches.map((b) => b.seq)).toEqual([1]);
+      expect(first.kind === "page" && first.page.more).toBe(true);
+      const rest = await vault.after(STREAM, READ, 1);
+      expect(rest.kind === "page" && rest.page.batches.map((b) => b.seq)).toEqual([2, 3]);
+      expect(rest.kind === "page" && rest.page.more).toBe(false);
+    });
+
     it("says a behind device's page has more where it has", async () => {
       const vault = await made({ pageBatches: 1 });
       await vault.add(STREAM, WRITE, 0, "one");
@@ -263,8 +277,8 @@ export function describeVaultContract(
     it("removes it and its log, and leaves the others", async () => {
       const vault = await made();
       await vault.make("stream-b", "write-b", "read-b");
-      await vault.add(STREAM, WRITE, 0, "a's");
-      await vault.add("stream-b", "write-b", 0, "b's");
+      await vault.add(STREAM, WRITE, 0, "of-a");
+      await vault.add("stream-b", "write-b", 0, "of-b");
 
       expect(await vault.remove(STREAM, WRITE)).toBe("removed");
       expect(await vault.after(STREAM, READ, 0)).toEqual({ kind: "gone" });

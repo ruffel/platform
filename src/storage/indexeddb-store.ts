@@ -129,6 +129,19 @@ export function indexedDbStore(name: string, factory: IDBFactory): Store {
     return answer;
   }
 
+  /** Every row unsent, and the place at nothing under a key. */
+  async function begin(
+    rows: IDBObjectStore,
+    stand: IDBObjectStore,
+    key: string,
+  ): Promise<void> {
+    const held: Kept[] = await got(rows.getAll());
+    for (const each of held) {
+      if (each.unsent === undefined) rows.put({ ...each, unsent: 1 });
+    }
+    stand.put({ key, place: 0 } satisfies Stand, HERE);
+  }
+
   return {
     list(type) {
       return within("readonly", async (rows) => {
@@ -159,18 +172,24 @@ export function indexedDbStore(name: string, factory: IDBFactory): Store {
     },
 
     turnOn(key) {
+      return within("readwrite", (rows, stand) => begin(rows, stand, key));
+    },
+
+    restart(key) {
       return within("readwrite", async (rows, stand) => {
-        const held: Kept[] = await got(rows.getAll());
-        for (const each of held) {
-          if (each.unsent === undefined) rows.put({ ...each, unsent: 1 });
-        }
-        stand.put({ key, place: 0 } satisfies Stand, HERE);
+        const here: Stand | undefined = await got(stand.get(HERE));
+        if (here?.key !== key) return false;
+        await begin(rows, stand, key);
+        return true;
       });
     },
 
-    turnOff() {
+    turnOff(key) {
       return within("readwrite", async (_rows, stand) => {
+        const here: Stand | undefined = await got(stand.get(HERE));
+        if (here?.key !== key) return false;
         stand.delete(HERE);
+        return true;
       });
     },
 

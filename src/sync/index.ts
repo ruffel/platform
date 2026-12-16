@@ -13,7 +13,7 @@ export {
   readDocument,
   type Types,
 } from "./document.js";
-export { fetchVault } from "./fetch-vault.js";
+export { DEADLINE_MS, fetchVault } from "./fetch-vault.js";
 export { type Arrival, arriving, canonical, file, markSent, same } from "./merge.js";
 export {
   BUSY_MS,
