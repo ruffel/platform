@@ -3,35 +3,40 @@
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
-  "description": "Shared sync library, sync server and pipeline for the ruffel.dev apps.",
+  "description": "Shared sync library, the sync server each app runs, and the pipeline for the ruffel.dev apps.",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22"
   },
   "files": [
-    "dist"
+    "dist",
+    "server/cloudflare/migrations"
   ],
   "exports": {
     "./contracts": {
-      "types": "./dist/contracts/index.d.ts",
-      "default": "./dist/contracts/index.js"
+      "types": "./dist/src/contracts/index.d.ts",
+      "default": "./dist/src/contracts/index.js"
     },
     "./identity": {
-      "types": "./dist/identity/index.d.ts",
-      "default": "./dist/identity/index.js"
+      "types": "./dist/src/identity/index.d.ts",
+      "default": "./dist/src/identity/index.js"
     },
     "./sync": {
-      "types": "./dist/sync/index.d.ts",
-      "default": "./dist/sync/index.js"
+      "types": "./dist/src/sync/index.d.ts",
+      "default": "./dist/src/sync/index.js"
     },
     "./storage": {
-      "types": "./dist/storage/index.d.ts",
-      "default": "./dist/storage/index.js"
+      "types": "./dist/src/storage/index.d.ts",
+      "default": "./dist/src/storage/index.js"
     },
     "./testing": {
-      "types": "./dist/testing/index.d.ts",
-      "default": "./dist/testing/index.js"
+      "types": "./dist/src/testing/index.d.ts",
+      "default": "./dist/src/testing/index.js"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "default": "./dist/server/index.js"
     }
   },
   "scripts": {
@@ -46,7 +51,9 @@
     "@biomejs/biome": "^2.6.10",
     "@types/node": "^26.6.11",
     "dependency-cruiser": "^18.9.1",
+    "fake-indexeddb": "^6.2.9",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.172.1"
   }
 }

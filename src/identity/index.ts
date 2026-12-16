@@ -1,7 +1,7 @@
 /**
- * The key and every use of one: its string form, derivation and sealing.
- * Nothing else in the library calls `crypto.subtle`.
- *
- * Empty until knurl's first slice needs it.
+ * The key and every use of one: its string form, what is derived from it,
+ * and sealing. Nothing else in the library calls `crypto.subtle`.
  */
-export {};
+
+export { keyString, newKey, readKey } from "./key.js";
+export { type Opened, openStream, type Stream } from "./stream.js";

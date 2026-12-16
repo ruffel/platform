@@ -9,7 +9,7 @@
 import { execFileSync } from "node:child_process";
 
 const KNOWN_EDGE = {
-  from: "server/cloudflare/worker.ts",
+  from: "server/rules/health.ts",
   to: "src/contracts/index.ts",
 };
 

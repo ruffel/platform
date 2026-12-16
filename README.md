@@ -15,13 +15,13 @@ It is built for these apps and makes no compatibility promise to anyone else.
 | `src/identity`       | The key and every use of one                                                  |
 | `src/sync`           | The sync engine, pure                                                         |
 | `src/storage`        | The IndexedDB adapter                                                         |
-| `src/testing`        | In-memory fakes, contract suites, the device simulator                        |
+| `src/testing`        | In-memory fakes for an app's tests, and the contract suites                   |
 | `server/rules`       | The sync server's rules, pure                                                 |
-| `server/cloudflare`  | The Worker and its adapters: the only Cloudflare imports                      |
+| `server/cloudflare`  | The D1 adapter, its migrations and what an app's Worker mounts                |
 | `specs/`, `vectors/` | The specs and the frozen test vectors                                         |
 
-Most of it is empty. Nothing is built before an app uses it, and knurl is the
-first.
+It holds what knurl's first slice uses. Nothing is built before an app uses
+it, and knurl is the first.
 
 ## Working on it
 
@@ -42,14 +42,49 @@ An app pins a tagged release as a git dependency and imports an entry point:
 
 ```jsonc
 // package.json
-"dependencies": { "@ruffel/platform": "github:ruffel/platform#v0.1.0" }
+"dependencies": { "@ruffel/platform": "github:ruffel/platform#v0.2.0" }
 ```
+
+In the browser, the app keeps its entries in the store and hands the sync
+engine everything it needs:
 
 ```ts
-import { SPEAKS } from "@ruffel/platform/contracts";
+import { indexedDbStore } from "@ruffel/platform/storage";
+import { createSync, fetchVault, webLock } from "@ruffel/platform/sync";
+
+const store = indexedDbStore("knurl", indexedDB);
+const sync = createSync({
+  store,
+  vault: fetchVault(fetch),
+  stream: "body",
+  types: { bodyweight: 1 },
+  now: Date.now,
+  after: (ms, work) => {
+    const timer = setTimeout(work, ms);
+    return () => clearTimeout(timer);
+  },
+  lock: webLock(navigator.locks, "knurl-sync"),
+});
 ```
 
-No release exists yet.
+The app's own Worker answers `/sync/*` over the app's own D1 database, with
+two rate limit bindings (120 requests and 5 new streams a minute an address):
+
+```ts
+import { answerSync } from "@ruffel/platform/server";
+
+const answered = await answerSync(request, {
+  db: env.SYNC_DB,
+  requests: env.SYNC_REQUESTS,
+  makes: env.SYNC_MAKES,
+});
+if (answered) return answered;
+```
+
+The database's tables are in `server/cloudflare/migrations`, which ships with
+a release. The app's Wrangler config points its database's `migrations_dir`
+at `node_modules/@ruffel/platform/server/cloudflare/migrations`, and
+`wrangler d1 migrations apply` does the rest.
 
 ## Releasing
 
@@ -73,5 +108,4 @@ The Worker's names live in the app's Wrangler config, under `env.staging` and
 GitHub environments of the same names. Each workflow's header shows the
 lines an app writes to call it.
 
-`deploy-worker.yml` has not deployed anything yet. It is proven when knurl's
-placeholder goes through it.
+`deploy-worker.yml` does not apply database migrations yet.

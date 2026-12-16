@@ -1,0 +1,14 @@
+{
+  // Read by the tests only, to have wrangler run D1 locally as it runs it
+  // deployed. Nothing is deployed from this: the library has no Worker, and
+  // the database id names no database.
+  "name": "platform-test",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "platform-test",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
+}
