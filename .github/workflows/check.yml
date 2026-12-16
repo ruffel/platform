@@ -6,19 +6,31 @@
 #     test:
 #       uses: ruffel/platform/.github/workflows/check.yml@<release tag or commit>
 #
+# It runs on GitHub's ubuntu-latest unless the caller names another runner,
+# such as a private repository that pays for its own:
+#
+#       with:
+#         runs-on: ubicloud-standard-2-ubuntu-2404
+#
 # It reads the caller's `.node-version` and the pnpm version in the caller's
 # `package.json`. This repository's own checks run through it too.
 name: check
 
 on:
   workflow_call:
+    inputs:
+      runs-on:
+        description: The runner label the checks run on.
+        required: false
+        type: string
+        default: ubuntu-latest
 
 permissions:
   contents: read
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runs-on }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
