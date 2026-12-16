@@ -16,7 +16,9 @@
 # run passes, a workflow from main takes the build and uploads it with main's
 # Wrangler config, so a pull request cannot change which Worker or database
 # its preview gets. A change to the Wrangler config itself reaches previews
-# once it is on main. The staging environment can stay limited to main.
+# once it is on main. Only the built Worker is the pull request's: an app
+# with a static assets directory would get main's assets, and needs more
+# here before it uses this. The staging environment can stay limited to main.
 #
 # Pull requests from forks and from Dependabot's branches get no preview.
 #
@@ -114,9 +116,6 @@ jobs:
     environment:
       name: staging
       deployment: false
-    concurrency:
-      group: preview-${{ github.event.workflow_run.pull_requests[0].number }}
-      cancel-in-progress: true
     steps:
       # main, not the pull request: its Wrangler config and its tools.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -147,7 +146,8 @@ jobs:
           HEAD: ${{ github.event.workflow_run.head_sha }}
         run: |
           # Runs finish out of order: an older push's build never replaces a
-          # newer one.
+          # newer one. This check is the only guard; a concurrency group would
+          # let a stale run cancel the current one before reaching it.
           current=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq .head.sha)
           if [ "$current" != "$HEAD" ]; then
             echo "the pull request has moved on to $current; not uploading $HEAD"
