@@ -28,9 +28,10 @@ module.exports = {
     ]),
     {
       name: "server-imports-contracts-only",
-      comment: "The server holds nothing that opens data, so it cannot import a key.",
+      comment:
+        "The server holds nothing that opens data, so it cannot import a key. Its tests may: they reach it as a device does, through the library's own client and the contract every vault is held to.",
       severity: "error",
-      from: { path: "^server/" },
+      from: { path: "^server/", pathNot: tests },
       to: { path: "^src/", pathNot: area("contracts") },
     },
     {

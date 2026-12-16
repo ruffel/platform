@@ -44,12 +44,21 @@ Opening it, in this order: text that is not base64url without padding, or
 is empty, **will not open**; a version byte the reader does not know means
 **newer**, whatever follows it; then a batch too short, a commitment that is
 not this stream's, or a seal that does not open, **will not open**. The
-commitment is checked by itself, before the seal. Either way the device
-stops at that batch and keeps its place. It never guesses and never skips.
-`vectors/envelope.json` holds each case.
+commitment is checked by itself, before the seal. Last, a document that
+unzips past 4,000,000 bytes **will not open**, and is unzipped no further
+than that. Either way the device stops at that batch and keeps its place.
+It never guesses and never skips. `vectors/envelope.json` holds each case
+but the last.
 
-A document is at most 1 MB before gzip, and its sealed text at most
-1,000,000 characters, which is the server's limit. A device with more sends
+| Limit                | Value                | Why                                                    |
+| -------------------- | -------------------- | ------------------------------------------------------ |
+| An entry, as JSON    | 700,000 bytes        | Fits a batch by itself even where gzip saves nothing   |
+| A document's entries | 1,000,000 characters | With their wrapper, well under what a reader will take |
+| A document, read     | 4,000,000 bytes      | Nothing a device wrote is larger                       |
+| A sealed batch       | 1,000,000 characters | The server's limit                                     |
+
+A store refuses an entry over its limit at the write, so nothing a device
+keeps can never be sent. A device with more than a document's worth sends
 several, and puts less in a batch whose sealed text comes out over.
 
 ## The document
@@ -166,6 +175,7 @@ CREATE TABLE batch (
   stream TEXT    NOT NULL,
   seq    INTEGER NOT NULL,
   at     INTEGER NOT NULL,       -- when it arrived, by the server's clock
+  bytes  INTEGER NOT NULL,       -- its body's length, to page by without reading it
   body   TEXT    NOT NULL,       -- sealed
   PRIMARY KEY (stream, seq)
 ) STRICT;

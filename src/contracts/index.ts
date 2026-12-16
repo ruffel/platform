@@ -6,18 +6,31 @@
  * and it is the only part of the library the server may import.
  */
 
-/**
- * The header every answer of the sync server carries, and nothing else's
- * does. A static host answers an unknown path with the app's own page and a
- * 200, so a status is the server's only with this beside it.
- */
-export const SPEAKS = "X-Ruffel-Sync";
-
-/** Where the server says it is up. */
-export const HEALTH_ROUTE = "/sync/health";
-
-/** What the server answers at {@link HEALTH_ROUTE}. */
-export interface Health {
-  readonly ok: true;
-  readonly service: "sync";
-}
+export {
+  type Added,
+  type Asked,
+  checkEntry,
+  type Entry,
+  isJson,
+  type Json,
+  type Made,
+  type Removed,
+  type Row,
+  type Stand,
+  type Store,
+  type Vault,
+} from "./ports.js";
+export {
+  DOCUMENT_BYTES,
+  ENTRY_BYTES,
+  HEALTH_ROUTE,
+  type Health,
+  isPage,
+  LIMITS,
+  type Limits,
+  type Page,
+  pageAfter,
+  type Sealed,
+  SPEAKS,
+  SYNC_ROUTE,
+} from "./wire.js";
