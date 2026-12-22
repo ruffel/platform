@@ -48,12 +48,12 @@
     "ci": "pnpm run typecheck && pnpm run lint && pnpm run boundaries && pnpm run test && pnpm run build"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
-    "@types/node": "^26.6.11",
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^26.6.12",
     "dependency-cruiser": "^18.9.1",
     "fake-indexeddb": "^6.2.9",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
-    "wrangler": "^4.172.1"
+    "wrangler": "^4.173.1"
   }
 }
